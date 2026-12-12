@@ -40,7 +40,7 @@ export async function generateMetadata({
 async function AnimeContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const anime = await resolveAnimeRoute(id);
-  return <AnimeDetailClient id={anime.id} />;
+  return <AnimeDetailClient id={anime.id} initialAnime={anime.media} />;
 }
 
 function DetailLoadingSkeleton() {

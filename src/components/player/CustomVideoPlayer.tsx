@@ -37,6 +37,8 @@ function HlsVideoPlayer({
   hasNextEpisode,
   onPrevEpisode,
   onNextEpisode,
+  onMiniPlayer,
+  isMiniPlayerActive,
   onTimeUpdate,
   onEnded,
   checkpoint,
@@ -137,7 +139,7 @@ function HlsVideoPlayer({
           togglePlay();
         }
       }}
-      className="relative w-full h-full bg-black select-none overflow-hidden"
+      className="relative box-border m-0 min-h-0 min-w-0 h-full w-full border-0 p-0 bg-black select-none overflow-hidden"
     >
       <video
         ref={videoRef}
@@ -201,7 +203,7 @@ function HlsVideoPlayer({
           setBuffered(ranges.length ? ranges.end(ranges.length - 1) : 0);
         }}
         onError={() => setHasError(true)}
-        className="w-full h-full object-contain"
+        className="absolute inset-0 block h-full w-full object-contain"
       />
 
       {hasError ? (
@@ -244,6 +246,8 @@ function HlsVideoPlayer({
             isFullscreen={isFullscreen}
             hasPrevEpisode={hasPrevEpisode}
             hasNextEpisode={hasNextEpisode}
+            onMiniPlayer={onMiniPlayer}
+            isMiniPlayerActive={isMiniPlayerActive}
             qualityLevels={qualityLevels}
             selectedQuality={selectedQuality}
             activeAutoHeight={activeAutoHeight}

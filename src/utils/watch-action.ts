@@ -23,3 +23,16 @@ export function getWatchAction(
 
   return { href: `/anime/${animeId}/watch?ep=${episode}`, label };
 }
+
+export function translateWatchActionLabel(
+  label: string,
+  t: (text: string, values?: Record<string, string | number>) => string,
+) {
+  const next = label.match(/^Xem tập tiếp theo · Tập (\d+)$/);
+  if (next) return t("Xem tập tiếp theo · Tập {episode}", { episode: next[1] });
+  const replay = label.match(/^Xem lại Tập (\d+)$/);
+  if (replay) return t("Xem lại Tập {episode}", { episode: replay[1] });
+  const resume = label.match(/^Xem tiếp Tập (\d+)$/);
+  if (resume) return t("Xem tiếp Tập {episode}", { episode: resume[1] });
+  return t(label);
+}

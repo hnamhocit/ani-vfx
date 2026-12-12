@@ -2,25 +2,18 @@
 
 import { Clock, LayoutGrid, List, Search, Tv } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useDetailStore } from "@/store/useDetailStore";
 import { listAnimeEpisodes } from "@/utils/episodes";
-import {
-  type DetailEpisodeItem,
-  DetailEpisodeLinks,
-} from "./DetailEpisodeLinks";
+import { DetailEpisodeLinks } from "./DetailEpisodeLinks";
 
 const CHUNK_SIZE = 100;
 
-interface DetailEpisodeAnime {
-  status?: string | null;
-  episodes?: number | null;
-  nextAiringEpisode?: { episode: number } | null;
-}
-
 export function DetailEpisodesSection() {
+  const { t } = useI18n();
   const animeId = useDetailStore((s) => s.animeId);
-  const anime = useDetailStore((s) => s.anime) as DetailEpisodeAnime | null;
-  const episodes = useDetailStore((s) => s.episodes) as DetailEpisodeItem[];
+  const anime = useDetailStore((s) => s.anime);
+  const episodes = useDetailStore((s) => s.episodes);
   const episodeViewMode = useDetailStore((s) => s.episodeViewMode);
   const episodeSearch = useDetailStore((s) => s.episodeSearch);
   const episodesLoading = useDetailStore((s) => s.episodesLoading);
@@ -76,44 +69,46 @@ export function DetailEpisodesSection() {
   if (!anime || !animeId) return null;
 
   return (
-    <section className="space-y-4 bg-[#12141c]/90 border border-purple-500/20 p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xl backdrop-blur-md">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3.5">
+    <section className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-purple-950/80 border border-purple-500/50 text-purple-400 shrink-0">
-            <Tv className="w-5 h-5" />
-          </div>
+          <Tv aria-hidden="true" className="size-5 shrink-0 text-violet-300" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-heading text-base sm:text-xl font-black text-white">
-                Danh sách tập phim
+                {t("Danh sách tập phim")}
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-purple-950 text-purple-300 border border-purple-500/30">
+              <span className="text-xs font-semibold text-zinc-500">
                 {isUpcoming || totalEpisodes === 0
-                  ? "Chưa khởi chiếu"
-                  : `${totalEpisodes} tập`}
+                  ? t("Chưa khởi chiếu")
+                  : `${totalEpisodes} ${t("tập")}`}
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {isUpcoming || totalEpisodes === 0
-                ? "Thông tin các tập phim sẽ được cập nhật khi có lịch chiếu chính thức"
-                : "Chọn tập phim bên dưới để bắt đầu xem ngay"}
+                ? t(
+                    "Thông tin các tập phim sẽ được cập nhật khi có lịch chiếu chính thức",
+                  )
+                : t("Chọn tập phim bên dưới để bắt đầu xem ngay")}
             </p>
           </div>
         </div>
 
         {!isUpcoming && totalEpisodes > 0 && (
           <div className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-56">
+            <div className="relative flex-1 sm:w-56 sm:flex-none">
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={episodeSearch}
                 onChange={(e) => setEpisodeSearch(e.target.value)}
-                placeholder={`Tìm tập (1-${totalEpisodes})...`}
-                className="w-full bg-[#1a1d2e] border border-purple-500/30 rounded-xl pl-9 pr-3 py-1.5 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-purple-400 transition"
+                placeholder={t("Tìm tập ({total})...", {
+                  total: totalEpisodes,
+                })}
+                className="w-full border-b border-white/15 bg-transparent py-2 pl-8 pr-3 text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400 sm:text-sm"
               />
             </div>
-            <div className="flex items-center bg-[#1a1d2e] border border-purple-500/30 rounded-xl p-1 shrink-0">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setEpisodeViewMode("grid")}
@@ -122,7 +117,7 @@ export function DetailEpisodesSection() {
                     ? "bg-[#7950f2] text-white shadow-sm"
                     : "text-zinc-400 hover:text-white"
                 }`}
-                title="Dạng lưới gọn"
+                title={t("Dạng lưới gọn")}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
@@ -134,7 +129,7 @@ export function DetailEpisodesSection() {
                     ? "bg-[#7950f2] text-white shadow-sm"
                     : "text-zinc-400 hover:text-white"
                 }`}
-                title="Dạng danh sách"
+                title={t("Dạng danh sách")}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -154,10 +149,10 @@ export function DetailEpisodesSection() {
                 onClick={() =>
                   setChunkSelection({ animeId, index: chunk.index })
                 }
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border transition cursor-pointer shrink-0 ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? "bg-purple-600 text-white border-purple-400 shadow-md shadow-purple-600/30"
-                    : "bg-[#181a28] hover:bg-[#23263a] text-zinc-300 border-purple-500/20"
+                    ? "bg-violet-400/15 text-violet-100"
+                    : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
                 }`}
               >
                 {chunk.label}
@@ -168,12 +163,9 @@ export function DetailEpisodesSection() {
       )}
 
       {episodesLoading ? (
-        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 pt-1">
+        <div className="flex max-w-[42rem] flex-wrap gap-1.5 pt-1">
           {Array.from({ length: 20 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-11 bg-zinc-900/80 rounded-xl animate-pulse border border-zinc-800"
-            />
+            <div key={i} className="size-10 animate-pulse bg-white/[0.04]" />
           ))}
         </div>
       ) : isUpcoming || totalEpisodes === 0 || visibleEpisodes.length === 0 ? (
@@ -184,13 +176,15 @@ export function DetailEpisodesSection() {
           <div className="space-y-1">
             <h3 className="text-base sm:text-xl font-bold text-white font-heading">
               {isUpcoming || totalEpisodes === 0
-                ? "Phần phim này hiện chưa có tập phát sóng"
-                : "Không tìm thấy tập nào"}
+                ? t("Phần phim này hiện chưa có tập phát sóng")
+                : t("Không tìm thấy tập nào")}
             </h3>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
               {isUpcoming || totalEpisodes === 0
-                ? "Phim đang trong quá trình sản xuất hoặc chưa có lịch khởi chiếu chính thức."
-                : "Không tìm thấy tập phim nào phù hợp với từ khóa."}
+                ? t(
+                    "Phim đang trong quá trình sản xuất hoặc chưa có lịch khởi chiếu chính thức.",
+                  )
+                : t("Không tìm thấy tập phim nào phù hợp với từ khóa.")}
             </p>
           </div>
         </div>

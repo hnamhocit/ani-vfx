@@ -12,62 +12,47 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ExpandableSynopsis } from "@/components/shared/ExpandableSynopsis";
-import { type AnimeInput, useAnimeAppStore } from "@/store/useAnimeAppStore";
+import { useI18n } from "@/i18n/LocaleProvider";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { useDetailStore } from "@/store/useDetailStore";
 import { getLatestEpisodeProgress, useUserStore } from "@/store/useUserStore";
 import { getReleasedEpisodeCount } from "@/utils/anime";
-import { getWatchAction } from "@/utils/watch-action";
+import {
+  getWatchAction,
+  translateWatchActionLabel,
+} from "@/utils/watch-action";
+import { AiringCountdown } from "./AiringCountdown";
 import { DetailHeroBanner } from "./DetailHeroBanner";
 import { DetailHeroPoster } from "./DetailHeroPoster";
 
-interface DetailHeroAnime extends AnimeInput {
-  bannerImage?: string | null;
-  trailer?: {
-    id?: string | null;
-    site?: string | null;
-  } | null;
-  source?: string | null;
-  duration?: number | null;
-  status?: string | null;
-  popularity?: number | null;
-  description?: string | null;
-  season?: string | null;
-  genres?: string[];
-  studios?: {
-    nodes?: Array<{ id: number; name: string }>;
-  };
-  rankings?: Array<{
-    rank: number;
-    type: string;
-    allTime: boolean;
-  }>;
-}
-
-function getStatusBadge(status?: string | null) {
+function getStatusBadge(
+  status: string | null | undefined,
+  t: (text: string) => string,
+) {
   switch (status) {
     case "RELEASING":
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          Đang phát sóng
+          {t("Đang phát sóng")}
         </span>
       );
     case "FINISHED":
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35">
-          Đã hoàn thành
+          {t("Đã hoàn thành")}
         </span>
       );
     case "NOT_YET_RELEASED":
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">
-          Sắp khởi chiếu
+          {t("Sắp ra mắt")}
         </span>
       );
     case "HIATUS":
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">
-          Tạm hoãn
+          {t("Tạm dừng")}
         </span>
       );
     default:
@@ -76,13 +61,14 @@ function getStatusBadge(status?: string | null) {
 }
 
 export function DetailHeroSection() {
+  const { t } = useI18n();
   const isBookmarked = useAnimeAppStore((s) => s.isBookmarked);
   const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
   const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
 
   const latest = useUserStore((s) => s.watchProgress);
   const animeId = useDetailStore((s) => s.animeId);
-  const anime = useDetailStore((s) => s.anime) as DetailHeroAnime | null;
+  const anime = useDetailStore((s) => s.anime);
 
   if (!anime || !animeId) return null;
 
@@ -132,6 +118,7 @@ export function DetailHeroSection() {
             displayTitle={displayTitle}
             score={score}
             topRank={topRank}
+            animeId={animeId}
           />
           <div className="flex-1 min-w-0 text-center md:text-left space-y-4 pb-1">
             <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap">
@@ -140,7 +127,7 @@ export function DetailHeroSection() {
                   {format}
                 </span>
               )}
-              {getStatusBadge(anime.status)}
+              {getStatusBadge(anime.status, t)}
               {anime.season && anime.seasonYear && (
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-800/90 text-zinc-200 border border-zinc-700 capitalize">
                   {anime.season.toLowerCase()} {anime.seasonYear}
@@ -168,12 +155,14 @@ export function DetailHeroSection() {
             <div className="flex items-center justify-center md:justify-start gap-x-5 gap-y-2 flex-wrap text-xs sm:text-sm text-zinc-300 font-semibold">
               <span className="inline-flex items-center gap-1.5">
                 <Tv className="w-4 h-4 text-purple-400" />
-                {anime.episodes ? `${anime.episodes} tập` : "Đang cập nhật"}
+                {anime.episodes
+                  ? `${anime.episodes} ${t("tập")}`
+                  : t("Đang cập nhật")}
               </span>
               {anime.duration && (
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-purple-400" />
-                  {anime.duration} phút/tập
+                  {anime.duration} {t("phút/tập")}
                 </span>
               )}
               {studioName && (
@@ -193,13 +182,27 @@ export function DetailHeroSection() {
             {anime.genres && anime.genres.length > 0 && (
               <div className="flex items-center justify-center md:justify-start gap-1.5 flex-wrap">
                 {anime.genres.map((g) => (
-                  <span
+                  <Link
                     key={g}
+                    href={`/explore?genre=${encodeURIComponent(g)}`}
                     className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#151828] text-zinc-300 border border-white/10"
                   >
                     {g}
-                  </span>
+                  </Link>
                 ))}
+                {(anime.tags ?? [])
+                  .filter((tag) => !tag.isAdult)
+                  .sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0))
+                  .slice(0, 6)
+                  .map((tag) => (
+                    <Link
+                      key={tag.name}
+                      href={`/explore?tag=${encodeURIComponent(tag.name)}`}
+                      className="rounded-lg border border-violet-400/20 bg-violet-400/[0.06] px-2.5 py-1 text-xs font-semibold text-violet-200/90 hover:bg-violet-400/15 hover:text-white"
+                    >
+                      {tag.name}
+                    </Link>
+                  ))}
               </div>
             )}
 
@@ -209,7 +212,7 @@ export function DetailHeroSection() {
                 className="flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#6741d9] hover:to-[#845ef7] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-purple-600/30 transition-all active:scale-98"
               >
                 <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-                <span>{action.label}</span>
+                <span>{translateWatchActionLabel(action.label, t)}</span>
               </Link>
 
               {trailerId && (
@@ -219,7 +222,7 @@ export function DetailHeroSection() {
                   className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#161927] hover:bg-[#1f2336] text-zinc-200 font-bold text-sm sm:text-base border border-white/10 transition cursor-pointer active:scale-98"
                 >
                   <Film className="w-4 h-4 text-purple-400" />
-                  <span>Trailer</span>
+                  <span>{t("Xem trailer")}</span>
                 </button>
               )}
 
@@ -235,26 +238,41 @@ export function DetailHeroSection() {
                 {bookmarked ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-400" />
-                    <span>Đã lưu</span>
+                    <span>{t("Đã lưu")}</span>
                   </>
                 ) : (
                   <>
                     <Bookmark className="w-4 h-4 text-purple-400" />
-                    <span>Lưu phim</span>
+                    <span>{t("Lưu phim")}</span>
                   </>
                 )}
               </button>
             </div>
+
+            {anime.nextAiringEpisode?.airingAt && (
+              <AiringCountdown
+                episode={anime.nextAiringEpisode.episode}
+                airingAt={anime.nextAiringEpisode.airingAt}
+              />
+            )}
           </div>
         </div>
 
         {synopsis && (
-          <div className="mt-6 sm:mt-8 p-4 sm:p-5 rounded-2xl bg-[#111320]/90 border border-purple-500/20">
+          <div className="mt-6 px-1 py-4 sm:mt-8 sm:py-5">
             <ExpandableSynopsis
               text={synopsis}
               textClassName="text-xs sm:text-sm md:text-base text-zinc-300 leading-relaxed"
-              expandLabel="Xem thêm nội dung"
+              expandLabel={t("Xem thêm")}
             />
+            <a
+              href={`https://anilist.co/anime/${animeId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-block text-[11px] text-zinc-500 underline decoration-white/15 underline-offset-2 hover:text-zinc-300"
+            >
+              {t("Mô tả giữ nguyên ngôn ngữ gốc từ AniList")}
+            </a>
           </div>
         )}
       </div>

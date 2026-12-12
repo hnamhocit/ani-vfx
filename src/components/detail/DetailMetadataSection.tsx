@@ -1,6 +1,8 @@
 "use client";
 
-import { Award, Calendar, Sparkles, Star } from "lucide-react";
+import { Award, Sparkles, Star } from "lucide-react";
+import Link from "next/link";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useDetailStore } from "@/store/useDetailStore";
 
 const STATUS_MAP: Record<string, string> = {
@@ -19,179 +21,182 @@ const SEASON_MAP: Record<string, string> = {
 };
 
 export function DetailMetadataSection() {
-  const anime = useDetailStore((s) => s.anime) as any;
+  const { t } = useI18n();
+  const anime = useDetailStore((s) => s.anime);
   if (!anime) return null;
 
-  const score = anime.averageScore ? +(anime.averageScore / 10).toFixed(2) : null;
-  const status = STATUS_MAP[anime.status] || anime.status || "Chưa rõ";
-  const format = anime.format === "TV_SHORT" ? "TV" : anime.format || "Chưa rõ";
+  const score = anime.averageScore
+    ? +(anime.averageScore / 10).toFixed(2)
+    : null;
+  const status = t(
+    (anime.status && STATUS_MAP[anime.status]) || anime.status || "Chưa rõ",
+  );
+  const format =
+    anime.format === "TV_SHORT" ? "TV" : anime.format || t("Chưa rõ");
   const source = anime.source
     ? anime.source
-      .replace(/_/g, " ")
-      .toLowerCase()
-      .replace(/\b\w/g, (c: string) => c.toUpperCase())
-    : "Chưa rõ";
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c: string) => c.toUpperCase())
+    : t("Chưa rõ");
   const seasonLabel = anime.season
-    ? `${SEASON_MAP[anime.season] || anime.season} ${anime.seasonYear || ""}`.trim()
+    ? `${t(SEASON_MAP[anime.season] || anime.season)} ${anime.seasonYear || ""}`.trim()
     : anime.seasonYear
       ? String(anime.seasonYear)
-      : "Chưa rõ";
+      : t("Chưa rõ");
   const topRank = anime.rankings?.find(
-    (r: any) => r.type === "RATED" && r.allTime,
+    (ranking) => ranking.type === "RATED" && ranking.allTime,
   )?.rank;
   const popularRank = anime.rankings?.find(
-    (r: any) => r.type === "POPULAR" && r.allTime,
+    (ranking) => ranking.type === "POPULAR" && ranking.allTime,
   )?.rank;
 
-  const nextEp = anime.nextAiringEpisode;
-  const nextAiringText = nextEp?.airingAt
-    ? new Date(nextEp.airingAt * 1000).toLocaleString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-    : null;
-
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-      {/* Left Card: Production & Airing Info */}
-      <div className="lg:col-span-2 space-y-4 sm:space-y-6 bg-[#12141c]/90 border border-purple-500/20 p-4 sm:p-7 rounded-2xl sm:rounded-3xl shadow-xl">
-        <h3 className="font-heading text-lg sm:text-2xl font-black text-white flex items-center gap-2 sm:gap-3">
+    <section className="grid grid-cols-1 gap-y-6 lg:grid-cols-12 lg:gap-x-8">
+      <div className="space-y-5 lg:col-span-7">
+        <h3 className="font-heading flex items-center gap-2 text-lg font-bold text-white sm:text-xl">
           <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 shrink-0" />
-          <span>Thông tin sản xuất & Phát sóng</span>
+          <span>{t("Thông tin sản xuất & Phát sóng")}</span>
         </h3>
 
-        {nextEp && nextAiringText && (
-          <div className="flex items-center gap-2.5 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-200 text-xs sm:text-sm font-semibold">
-            <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
-            <span>
-              Tập <strong className="text-white">{nextEp.episode}</strong> dự
-              kiến lên sóng vào{" "}
-              <strong className="text-emerald-300">{nextAiringText}</strong>
-            </span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5 text-xs sm:text-sm">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-4 text-xs sm:grid-cols-3 sm:gap-x-6 sm:gap-y-5 sm:text-sm">
           <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Định dạng
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Định dạng")}
             </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
               {format}
             </span>
           </div>
 
           <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Trạng thái
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Trạng thái")}
             </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
               {status}
             </span>
           </div>
 
           <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Mùa phát sóng
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Mùa phát sóng")}
             </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
               {seasonLabel}
             </span>
           </div>
 
           <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Số tập
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Số tập")}
             </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
-              {anime.episodes ? `${anime.episodes} tập` : "Đang cập nhật"}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Thời lượng
-            </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
-              {anime.duration ? `${anime.duration} phút/tập` : "Chưa rõ"}
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
+              {anime.episodes
+                ? `${anime.episodes} ${t("tập")}`
+                : t("Đang cập nhật")}
             </span>
           </div>
 
           <div>
-            <span className="text-zinc-400 font-bold block uppercase tracking-wider text-[11px]">
-              Nguồn gốc
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Thời lượng")}
             </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base mt-1 block">
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
+              {anime.duration
+                ? `${anime.duration} ${t("phút/tập")}`
+                : t("Chưa rõ")}
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {t("Nguồn gốc")}
+            </span>
+            <span className="mt-1 block text-sm font-semibold text-zinc-100 sm:text-base">
               {source}
             </span>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-zinc-800">
-          <span className="text-zinc-400 font-bold block text-[11px] sm:text-xs uppercase tracking-wider">
-            Studio sản xuất chính
+        <div className="border-t border-white/[0.07] pt-4">
+          <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 sm:text-xs">
+            {t("Studio sản xuất chính")}
           </span>
           <div className="flex gap-2 flex-wrap mt-2">
-            {anime.studios?.nodes?.length > 0 ? (
-              anime.studios.nodes.map((s: any) => (
-                <span
-                  key={s.id}
-                  className="px-3 py-1 sm:px-4 sm:py-1.5 rounded-lg sm:rounded-xl bg-[#1a1d2e] border border-purple-500/30 text-purple-200 font-bold text-xs sm:text-sm"
+            {anime.studios?.nodes && anime.studios.nodes.length > 0 ? (
+              anime.studios.nodes.map((studio) => (
+                <Link
+                  key={studio.id}
+                  href={`/charts?category=studios&highlightStudio=${studio.id}`}
+                  aria-label={`${t("Xem bảng xếp hạng studio")}: ${studio.name}`}
+                  className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-purple-500/15 hover:text-violet-100 focus-visible:outline-2 focus-visible:outline-violet-300 sm:text-sm"
                 >
-                  {s.name}
-                </span>
+                  {studio.name}
+                </Link>
               ))
             ) : (
-              <span className="text-xs sm:text-sm text-zinc-500">Chưa rõ</span>
+              <span className="text-xs sm:text-sm text-zinc-500">
+                {t("Chưa rõ")}
+              </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Right Card: AniList Community Stats */}
-      <div className="space-y-3 sm:space-y-4 bg-[#12141c]/90 border border-purple-500/20 p-4 sm:p-7 rounded-2xl sm:rounded-3xl shadow-xl">
-        <h3 className="font-heading text-lg sm:text-2xl font-black text-white flex items-center gap-2 sm:gap-3">
+      <div className="space-y-3 border-t border-white/[0.07] pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <h3 className="font-heading flex items-center gap-2 text-lg font-bold text-white sm:text-xl">
           <Award className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0" />
-          <span>Chỉ số AniList</span>
+          <span>{t("Chỉ số AniList")}</span>
         </h3>
 
-        <div className="text-xs sm:text-sm divide-y divide-zinc-800/80">
-          <div className="flex justify-between items-center py-2.5">
-            <span className="text-zinc-400 font-medium">Điểm trung bình:</span>
-            <span className="text-amber-400 font-black text-base sm:text-xl flex items-center gap-1.5">
+        <div className="space-y-1 text-xs sm:text-sm">
+          <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="text-zinc-400">{t("Điểm trung bình:")}</span>
+            <span className="flex items-center gap-1.5 text-base font-bold text-amber-400 sm:text-xl">
               <Star className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-400" />
               {score ? `${score} / 10` : "N/A"}
             </span>
           </div>
-          <div className="flex justify-between items-center py-2.5">
-            <span className="text-zinc-400 font-medium">
-              Xếp hạng đánh giá:
-            </span>
-            <span className="text-purple-300 font-extrabold text-sm sm:text-base">
-              {topRank ? `#${topRank}` : "N/A"}
+          <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="text-zinc-400">{t("Xếp hạng đánh giá:")}</span>
+            <span className="text-sm font-semibold text-violet-300 sm:text-base">
+              {topRank ? (
+                <Link
+                  className="hover:text-violet-200"
+                  href={`/charts?category=anime&sort=SCORE_DESC&highlight=${anime.id}`}
+                >
+                  #{topRank}
+                </Link>
+              ) : (
+                "N/A"
+              )}
             </span>
           </div>
-          <div className="flex justify-between items-center py-2.5">
-            <span className="text-zinc-400 font-medium">
-              Xếp hạng phổ biến:
-            </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base">
-              {popularRank ? `#${popularRank}` : "N/A"}
+          <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="text-zinc-400">{t("Xếp hạng phổ biến:")}</span>
+            <span className="text-sm font-semibold text-zinc-200 sm:text-base">
+              {popularRank ? (
+                <Link
+                  className="hover:text-violet-200"
+                  href={`/charts?category=anime&sort=POPULARITY_DESC&highlight=${anime.id}`}
+                >
+                  #{popularRank}
+                </Link>
+              ) : (
+                "N/A"
+              )}
             </span>
           </div>
-          <div className="flex justify-between items-center py-2.5">
-            <span className="text-zinc-400 font-medium">
-              Thành viên theo dõi:
-            </span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base">
+          <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="text-zinc-400">{t("Thành viên theo dõi:")}</span>
+            <span className="text-sm font-semibold text-zinc-200 sm:text-base">
               {anime.popularity ? anime.popularity.toLocaleString() : "N/A"}
             </span>
           </div>
-          <div className="flex justify-between items-center py-2.5">
-            <span className="text-zinc-400 font-medium">Yêu thích nhất:</span>
-            <span className="text-zinc-100 font-extrabold text-sm sm:text-base">
+          <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="text-zinc-400">{t("Lượt yêu thích:")}</span>
+            <span className="text-sm font-semibold text-zinc-200 sm:text-base">
               {anime.favourites ? anime.favourites.toLocaleString() : "N/A"}
             </span>
           </div>

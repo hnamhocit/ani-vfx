@@ -9,22 +9,12 @@ import {
   Play,
   Server,
 } from "lucide-react";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useUserStore } from "@/store/useUserStore";
 import { useWatchStore } from "@/store/useWatchStore";
-import {
-  type AnimeReleaseInfo,
-  getReleasedEpisodeCount,
-  isAnimeUpcoming,
-} from "@/utils/anime";
+import { getReleasedEpisodeCount, isAnimeUpcoming } from "@/utils/anime";
 
 import type { useWatchSource } from "./useWatchSource";
-
-interface WatchControlBarAnime extends AnimeReleaseInfo {
-  trailer?: {
-    id?: string | null;
-    site?: string | null;
-  } | null;
-}
 
 const focusClass =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300";
@@ -41,7 +31,8 @@ export function WatchControlBar({
 }: {
   source: ReturnType<typeof useWatchSource>;
 }) {
-  const anime = useWatchStore((s) => s.anime) as WatchControlBarAnime | null;
+  const { t } = useI18n();
+  const anime = useWatchStore((s) => s.anime);
   const episodes = useWatchStore((s) => s.episodes);
   const currentEpisode = useWatchStore((s) => s.currentEpisode);
   const streamLoading = useWatchStore((s) => s.streamLoading);
@@ -56,6 +47,9 @@ export function WatchControlBar({
   const setAutoPlayNextEpisode = useUserStore((s) => s.setAutoPlayNextEpisode);
 
   if (!anime) return null;
+  const selectWatchEpisode = (episode: number) => {
+    selectEpisode(episode);
+  };
 
   const isUpcoming = isAnimeUpcoming(anime, episodes.length);
   const totalEpisodes = isUpcoming
@@ -66,7 +60,7 @@ export function WatchControlBar({
   );
 
   return (
-    <div className="@container rounded-2xl border border-white/10 bg-[#12141e] px-3 py-2.5 shadow-sm shadow-black/25 sm:px-4">
+    <div className="@container border-b border-white/10 px-1 py-2.5 sm:px-0">
       {isUpcoming ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <p className="flex items-center gap-2 text-xs font-semibold text-amber-200 sm:text-sm">
@@ -74,7 +68,7 @@ export function WatchControlBar({
               aria-hidden="true"
               className="size-4 shrink-0 text-amber-400"
             />
-            Phần phim chưa phát sóng chính thức
+            {t("Phần phim chưa phát sóng chính thức")}
           </p>
           {hasTrailer && (
             <button
@@ -84,16 +78,16 @@ export function WatchControlBar({
               className={utilityClass}
             >
               <Film aria-hidden="true" className="size-4" />
-              Xem trailer
+              {t("Xem trailer")}
             </button>
           )}
         </div>
       ) : (
         <div className="flex flex-col gap-2.5 @min-[52rem]:flex-row @min-[52rem]:items-center @min-[52rem]:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none]">
             <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-zinc-400">
               <Server aria-hidden="true" className="size-4 text-zinc-500" />
-              Máy chủ
+              {t("Máy chủ")}
             </span>
 
             {streamServers.length > 0 ? (
@@ -122,7 +116,9 @@ export function WatchControlBar({
                     className="size-4 text-violet-300 motion-safe:animate-spin"
                   />
                 )}
-                {streamLoading ? "Đang tìm nguồn phát…" : "Chưa có máy chủ"}
+                {streamLoading
+                  ? t("Đang tìm nguồn phát…")
+                  : t("Chưa có máy chủ")}
               </output>
             )}
 
@@ -130,7 +126,7 @@ export function WatchControlBar({
               activeServer.embedUrl &&
               !isTrailerMode && (
                 <fieldset
-                  aria-label="Chế độ phát"
+                  aria-label={t("Chế độ phát")}
                   className="flex shrink-0 items-center rounded-lg border border-white/10 bg-[#090b13] p-0.5"
                 >
                   {playerModes.map(({ id, label }) => (
@@ -155,12 +151,12 @@ export function WatchControlBar({
                 className={utilityClass}
               >
                 <Film aria-hidden="true" className="size-4" />
-                Trailer
+                {t("Xem trailer")}
               </button>
             )}
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/10 pt-2.5 @min-[52rem]:shrink-0 @min-[52rem]:border-t-0 @min-[52rem]:border-l @min-[52rem]:pt-0 @min-[52rem]:pl-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/10 pt-2.5 @min-[52rem]:shrink-0 @min-[52rem]:flex-nowrap @min-[52rem]:justify-end @min-[52rem]:border-t-0 @min-[52rem]:border-l @min-[52rem]:pt-0 @min-[52rem]:pl-3">
             <label className="inline-flex min-h-11 cursor-pointer sm:min-h-10 items-center gap-2 text-xs font-medium text-zinc-300">
               <input
                 type="checkbox"
@@ -176,29 +172,29 @@ export function WatchControlBar({
                 aria-hidden="true"
                 className="relative h-5 w-9 shrink-0 rounded-full bg-zinc-700 transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-violet-600 peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-violet-300"
               />
-              Tự phát tập tiếp theo
+              {t("Tự phát tập tiếp theo")}
             </label>
 
             <fieldset
-              aria-label="Chuyển tập"
+              aria-label={t("Chuyển tập")}
               className="flex shrink-0 items-center gap-1.5"
             >
               <button
                 type="button"
                 disabled={currentEpisode <= 1}
-                onClick={() => selectEpisode(currentEpisode - 1)}
+                onClick={() => selectWatchEpisode(currentEpisode - 1)}
                 className={utilityClass}
               >
                 <ChevronLeft aria-hidden="true" className="size-4" />
-                Tập trước
+                {t("Tập trước")}
               </button>
               <button
                 type="button"
                 disabled={currentEpisode >= totalEpisodes}
-                onClick={() => selectEpisode(currentEpisode + 1)}
+                onClick={() => selectWatchEpisode(currentEpisode + 1)}
                 className={`${buttonClass} border border-violet-400/30 bg-violet-500/15 text-violet-100 enabled:hover:bg-violet-500/30`}
               >
-                Tập tiếp
+                {t("Tập tiếp")}
                 <ChevronRight aria-hidden="true" className="size-4" />
               </button>
             </fieldset>

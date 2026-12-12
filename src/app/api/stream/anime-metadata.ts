@@ -34,7 +34,10 @@ function toMeta(media: RawMedia): AnimeMeta {
   };
 }
 
-export async function fetchAnimeMeta(id: number): Promise<AnimeMeta | null> {
+export async function fetchAnimeMeta(
+  id: number,
+  signal?: AbortSignal,
+): Promise<AnimeMeta | null> {
   try {
     const result = await queryAniList<{
       Media:
@@ -59,6 +62,7 @@ export async function fetchAnimeMeta(id: number): Promise<AnimeMeta | null> {
       }
     `,
       { id },
+      signal,
     );
     if (result?.Media) {
       return {

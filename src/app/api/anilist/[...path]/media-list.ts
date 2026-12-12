@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { AniListMedia } from "@/types/anilist";
 import { MEDIA_CARD_FIELDS, queryAniList } from "./graphql";
 
 export async function handleMediaList(
@@ -89,7 +90,7 @@ export async function handleMediaList(
         currentPage: number;
         total: number;
       };
-      media: unknown[];
+      media: AniListMedia[];
     };
   }>(query, { page, perPage, search: q, status, formatIn, genreIn, sort });
 

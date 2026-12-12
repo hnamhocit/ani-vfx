@@ -10,13 +10,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { Footer } from "@/components/Footer";
+import { AniListSyncCard } from "@/components/library/AniListSyncCard";
 import { Navbar } from "@/components/Navbar";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
-import { getLatestEpisodeProgress, useUserStore } from "@/store/useUserStore";
-import { formatRelativeDay, formatVietnameseTime } from "@/utils/date-time";
-import { getWatchAction } from "@/utils/watch-action";
+import { indexEpisodeProgress, useUserStore } from "@/store/useUserStore";
+import { formatRelativeDay, formatTime } from "@/utils/date-time";
+import {
+  getWatchAction,
+  translateWatchActionLabel,
+} from "@/utils/watch-action";
 
 export default function LibraryPage() {
   return (
@@ -31,6 +36,7 @@ export default function LibraryPage() {
 }
 
 function LibraryContent() {
+  const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const activeTab =
     searchParams.get("tab") === "watchlist" ? "watchlist" : "history";
@@ -41,10 +47,11 @@ function LibraryContent() {
   const removeFromHistory = useAnimeAppStore((s) => s.removeFromHistory);
   const clearHistory = useAnimeAppStore((s) => s.clearHistory);
 
-  const getWatchedEpisodesForAnime = useUserStore(
-    (s) => s.getWatchedEpisodesForAnime,
-  );
   const watchProgress = useUserStore((s) => s.watchProgress);
+  const progressByAnime = useMemo(
+    () => indexEpisodeProgress(watchProgress),
+    [watchProgress],
+  );
 
   const items = activeTab === "watchlist" ? watchlist : history;
   const historyById = new Map(history.map((item) => [item.id, item]));
@@ -54,10 +61,10 @@ function LibraryContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-black text-white">
-            Thư viện cá nhân
+            {t("Thư viện cá nhân")}
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Quản lý tủ phim đã lưu, lịch sử xem và tiến độ từng tập
+            {t("Quản lý tủ phim đã lưu, lịch sử xem và tiến độ từng tập")}
           </p>
         </div>
 
@@ -73,7 +80,9 @@ function LibraryContent() {
             }`}
           >
             <History className="w-4 h-4" />
-            <span>Lịch sử xem ({history.length})</span>
+            <span>
+              {t("Lịch sử xem")} ({history.length})
+            </span>
           </Link>
 
           <Link
@@ -87,7 +96,9 @@ function LibraryContent() {
             }`}
           >
             <Bookmark className="w-4 h-4" />
-            <span>Đã lưu ({watchlist.length})</span>
+            <span>
+              {t("Đã lưu")} ({watchlist.length})
+            </span>
           </Link>
 
           {activeTab === "history" && history.length > 0 && (
@@ -96,32 +107,60 @@ function LibraryContent() {
               onClick={clearHistory}
               className="px-3 py-2.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-xs font-bold transition cursor-pointer"
             >
-              Xóa tất cả
+              {t("Xóa tất cả")}
             </button>
           )}
         </div>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/library/wrapped"
+          className="rounded-2xl border border-violet-400/20 bg-violet-500/[0.07] p-4 hover:bg-violet-500/[0.12]"
+        >
+          <span className="block text-sm font-semibold text-white">
+            {t("Anime Wrapped")}
+          </span>
+          <span className="mt-1 block text-xs text-zinc-400">
+            {t("Xem thời gian, thể loại và anime bạn xem nhiều nhất.")}
+          </span>
+        </Link>
+        <Link
+          href="/schedule"
+          className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 hover:bg-white/[0.05]"
+        >
+          <span className="block text-sm font-semibold text-white">
+            {t("Lịch phát sóng tuần")}
+          </span>
+          <span className="mt-1 block text-xs text-zinc-400">
+            {t("Theo dõi tập mới trong 7 ngày tới.")}
+          </span>
+        </Link>
+      </div>
+
+      <AniListSyncCard />
+
       {items.length === 0 ? (
         <div className="py-20 text-center rounded-3xl bg-[#111320] border border-purple-500/20 space-y-3">
           <p className="text-base sm:text-lg font-bold text-zinc-300">
             {activeTab === "watchlist"
-              ? "Bạn chưa lưu bộ anime nào."
-              : "Chưa có lịch sử xem gần đây."}
+              ? t("Bạn chưa lưu bộ anime nào.")
+              : t("Chưa có lịch sử xem gần đây.")}
           </p>
           <Link
             href="/"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold transition"
           >
-            Khám phá anime ngay
+            {t("Khám phá anime ngay")}
           </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {items.map((item) => {
             const displayTitle = item.titleEnglish || item.title;
-            const watchedEps = getWatchedEpisodesForAnime(item.id);
-            const latest = getLatestEpisodeProgress(watchProgress, item.id);
+            const animeProgress = progressByAnime.get(item.id);
+            const watchedEps = animeProgress?.watchedEpisodes ?? [];
+            const latest = animeProgress?.latest ?? null;
             const historyItem = historyById.get(item.id);
             const releaseInfo =
               historyItem && historyItem.timestamp >= item.timestamp
@@ -172,7 +211,8 @@ function LibraryContent() {
                             : removeFromHistory(item.id)
                         }
                         className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-950/40 transition shrink-0 cursor-pointer"
-                        title="Xóa khỏi danh sách"
+                        title={t("Xóa khỏi danh sách")}
+                        aria-label={t("Xóa khỏi danh sách")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -180,9 +220,9 @@ function LibraryContent() {
 
                     {latest && (
                       <p className="text-xs text-emerald-300 font-semibold">
-                        {formatRelativeDay(latest.progress.updatedAt)} • Tập{" "}
-                        {latest.episode} (
-                        {formatVietnameseTime(latest.progress.currentTime)})
+                        {formatRelativeDay(latest.progress.updatedAt, locale)} •{" "}
+                        {t("Tập")} {latest.episode} (
+                        {formatTime(latest.progress.currentTime)})
                       </p>
                     )}
 
@@ -190,8 +230,8 @@ function LibraryContent() {
                       <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                         <span className="truncate">
-                          Đã xem {watchedEps.length} tập (Tập{" "}
-                          {watchedEps.slice(-5).join(", ")})
+                          {t("Đã xem")} {watchedEps.length} {t("tập")} (
+                          {t("Tập")} {watchedEps.slice(-5).join(", ")})
                         </span>
                       </div>
                     )}
@@ -203,7 +243,7 @@ function LibraryContent() {
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#6741d9] hover:to-[#845ef7] text-white font-bold text-xs transition"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{action.label}</span>
+                      <span>{translateWatchActionLabel(action.label, t)}</span>
                     </Link>
                   </div>
                 </div>

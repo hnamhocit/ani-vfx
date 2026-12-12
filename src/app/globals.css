@@ -126,3 +126,22 @@ h6,
 .animate-hero-progress {
   animation: heroProgress 6000ms linear forwards;
 }
+@keyframes staff-drawer-in {
+  from {
+    transform: translateX(18px);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes staff-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

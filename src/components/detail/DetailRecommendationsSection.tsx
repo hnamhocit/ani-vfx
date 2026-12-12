@@ -3,29 +3,11 @@
 import { Sparkles, Star, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useDetailStore } from "@/store/useDetailStore";
-
-interface RecommendationNode {
-  rating?: number;
-  mediaRecommendation?: {
-    id: number;
-    title?: {
-      english?: string | null;
-      romaji?: string | null;
-    };
-    coverImage?: {
-      extraLarge?: string | null;
-      large?: string | null;
-    };
-    averageScore?: number | null;
-    format?: string | null;
-    seasonYear?: number | null;
-  } | null;
-}
+import { useI18n } from "@/i18n/LocaleProvider";
 
 export function DetailRecommendationsSection() {
-  const recommendations = useDetailStore((s) => s.recommendations) as {
-    nodes?: RecommendationNode[];
-  } | null;
+  const { t } = useI18n();
+  const recommendations = useDetailStore((s) => s.recommendations);
   const nodes = recommendations?.nodes || [];
 
   if (nodes.length === 0) return null;
@@ -37,11 +19,12 @@ export function DetailRecommendationsSection() {
           <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0" />
           <div>
             <h2 className="font-heading text-lg sm:text-2xl md:text-3xl font-black text-white">
-              Gợi ý tương tự
+              {t("Gợi ý tương tự")}
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-              Các bộ anime được cộng đồng bình chọn có nội dung & phong cách gần
-              gũi nhất
+              {t(
+                "Các bộ anime được cộng đồng bình chọn có nội dung & phong cách gần gũi nhất",
+              )}
             </p>
           </div>
         </div>

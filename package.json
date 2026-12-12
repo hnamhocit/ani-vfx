@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@consumet/extensions": "^1.8.8",
-    "@vntez/sdk": "^0.1.1",
+    "@vntez/sdk": "^0.2.0",
     "axios": "^1.21.1",
     "hls.js": "^1.7.4",
     "lucide-react": "^1.74.0",
@@ -20,6 +20,7 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

@@ -2,18 +2,21 @@
 
 import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useRef } from "react";
+import type { AniListMedia } from "@/types/anilist";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { AnimeCard, AnimeCardSkeleton } from "./AnimeCard";
 
 interface AnimeRowProps {
   title: string;
   subtitle?: string;
-  animes: any[];
+  animes: AniListMedia[];
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
 }
 
 export function AnimeRow({ title, subtitle, animes, isLoading = false, error = null, onRetry }: AnimeRowProps) {
+  const { t } = useI18n();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: "left" | "right") => {
@@ -34,10 +37,10 @@ export function AnimeRow({ title, subtitle, animes, isLoading = false, error = n
         </div>
         {!isLoading && !error && uniqueAnimes.length > 0 && (
           <div className="hidden sm:flex items-center gap-2">
-            <button type="button" onClick={() => scroll("left")} className="p-2.5 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-300 hover:text-white border border-purple-500/25 hover:border-purple-500/60 transition-all shadow-md active:scale-95 cursor-pointer" aria-label="Cuộn sang trái">
+            <button type="button" onClick={() => scroll("left")} className="p-2.5 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-300 hover:text-white border border-purple-500/25 hover:border-purple-500/60 transition-all shadow-md active:scale-95 cursor-pointer" aria-label={t("Cuộn sang trái")}>
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <button type="button" onClick={() => scroll("right")} className="p-2.5 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-300 hover:text-white border border-purple-500/25 hover:border-purple-500/60 transition-all shadow-md active:scale-95 cursor-pointer" aria-label="Cuộn sang phải">
+            <button type="button" onClick={() => scroll("right")} className="p-2.5 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-300 hover:text-white border border-purple-500/25 hover:border-purple-500/60 transition-all shadow-md active:scale-95 cursor-pointer" aria-label={t("Cuộn sang phải")}>
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
@@ -51,7 +54,7 @@ export function AnimeRow({ title, subtitle, animes, isLoading = false, error = n
           {onRetry && (
             <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-red-600/30 hover:bg-red-600/50 text-red-200 border border-red-500/40 rounded-xl text-xs font-semibold transition cursor-pointer">
               <RefreshCw className="w-4 h-4" />
-              Thử lại
+              {t("Thử lại")}
             </button>
           )}
         </div>

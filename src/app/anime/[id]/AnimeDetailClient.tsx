@@ -7,24 +7,40 @@ import { DetailCharactersSection } from "@/components/detail/DetailCharactersSec
 import { DetailEpisodesSection } from "@/components/detail/DetailEpisodesSection";
 import { DetailHeroSection } from "@/components/detail/DetailHeroSection";
 import { DetailMetadataSection } from "@/components/detail/DetailMetadataSection";
+import { DetailPersonalNoteSection } from "@/components/detail/DetailPersonalNoteSection";
+import { DetailProductionStaffSection } from "@/components/detail/DetailProductionStaffSection";
 import { DetailRecommendationsSection } from "@/components/detail/DetailRecommendationsSection";
+import { DetailThemesSection } from "@/components/detail/DetailThemesSection";
 import { DetailUpcomingScreen } from "@/components/detail/DetailUpcomingScreen";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { SeasonGrid } from "@/components/SeasonGrid";
 import { useAnimeApp } from "@/context/AnimeAppContext";
-import { useDetailStore } from "@/store/useDetailStore";
+import { DetailStoreProvider, useDetailStore } from "@/store/useDetailStore";
+import type { AniListMedia } from "@/types/anilist";
 import { isAnimeUpcoming } from "@/utils/anime";
 import { buildAnimeSeasons } from "@/utils/seasons";
 
 interface AnimeDetailClientProps {
   id: number;
+  initialAnime: AniListMedia | null;
 }
 
-export function AnimeDetailClient({ id }: AnimeDetailClientProps) {
+export function AnimeDetailClient({
+  id,
+  initialAnime,
+}: AnimeDetailClientProps) {
+  return (
+    <DetailStoreProvider key={id} initialAnime={initialAnime}>
+      <AnimeDetailContent id={id} initialAnime={initialAnime} />
+    </DetailStoreProvider>
+  );
+}
+
+function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
   const { addToHistory } = useAnimeApp();
 
-  const anime = useDetailStore((s) => s.anime) as any;
+  const anime = useDetailStore((s) => s.anime);
   const episodes = useDetailStore((s) => s.episodes);
   const relations = useDetailStore((s) => s.relations);
   const isLoading = useDetailStore((s) => s.isLoading);
@@ -34,8 +50,8 @@ export function AnimeDetailClient({ id }: AnimeDetailClientProps) {
   const fetchEpisodes = useDetailStore((s) => s.fetchEpisodes);
 
   useEffect(() => {
-    fetchDetailData(id, addToHistory);
-  }, [id, addToHistory, fetchDetailData]);
+    fetchDetailData(id, addToHistory, initialAnime);
+  }, [id, initialAnime, addToHistory, fetchDetailData]);
 
   useEffect(() => {
     fetchEpisodes(id);
@@ -110,15 +126,20 @@ export function AnimeDetailClient({ id }: AnimeDetailClientProps) {
       <Navbar />
       <main className="flex-1 w-full pb-16 space-y-12">
         <DetailHeroSection />
-        <div className="max-w-7xl 2xl:max-w-[1540px] mx-auto w-full px-4 sm:px-6 md:px-8 space-y-12">
+        <div className="max-w-7xl 2xl:max-w-[1540px] mx-auto w-full px-4 sm:px-6 md:px-8 space-y-14 sm:space-y-16">
           <SeasonGrid
             seasonList={seasonList}
             currentAnimeId={id}
             mode="detail"
           />
           <DetailEpisodesSection />
+          <DetailThemesSection />
           <DetailCharactersSection />
-          <DetailMetadataSection />
+          <div className="space-y-6 sm:space-y-8">
+            <DetailProductionStaffSection />
+            <DetailMetadataSection />
+          </div>
+          <DetailPersonalNoteSection />
           <DetailRecommendationsSection />
         </div>
       </main>

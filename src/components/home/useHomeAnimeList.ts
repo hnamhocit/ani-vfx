@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import type { AniListMedia } from "@/types/anilist";
+import type { InitialAnimeList } from "@/services/anilist-server";
 
 export function useHomeAnimeList(
-  fetchList: () => Promise<{ data: unknown[] }>,
+  fetchList: () => Promise<{ data: AniListMedia[] }>,
   errorMessage: string,
+  initialList: InitialAnimeList,
 ) {
-  const [items, setItems] = useState<unknown[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<AniListMedia[]>(initialList.data);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(initialList.error);
 
   const reload = useCallback(async () => {
     setIsLoading(true);
@@ -20,10 +23,6 @@ export function useHomeAnimeList(
       setIsLoading(false);
     }
   }, [fetchList, errorMessage]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
 
   return { items, isLoading, error, reload };
 }

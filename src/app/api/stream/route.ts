@@ -9,6 +9,10 @@ import { buildSearchCandidates } from "./search-candidates";
 import { resolveSplitRelease } from "./split-release";
 
 export async function GET(request: NextRequest) {
+  const requestSignal = AbortSignal.any([
+    request.signal,
+    AbortSignal.timeout(25_000),
+  ]);
   const { searchParams } = new URL(request.url);
 
   const anilistIdStr = searchParams.get("anilistId");
@@ -25,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (anilistIdStr) {
     const anilistId = parseInt(anilistIdStr, 10);
     if (!Number.isNaN(anilistId)) {
-      meta = await fetchAnimeMeta(anilistId);
+      meta = await fetchAnimeMeta(anilistId, requestSignal);
       if (!meta) {
         return NextResponse.json<StreamResponse>({
           success: false,
@@ -80,18 +84,21 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const split = await resolveSplitRelease(meta);
+  const split = await resolveSplitRelease(meta, (id) =>
+    fetchAnimeMeta(id, requestSignal),
+  );
   const aliases =
     split?.titles
       .filter((title) => /\bseason\s*\d+\s*$/i.test(title))
       .slice(0, 3) ?? [];
   const providerQueries = [...new Set([...candidates, ...aliases])];
   const [phimResult, consumetServers] = await Promise.all([
-    getPhimApiStreams(providerQueries, episode, meta, split),
+    getPhimApiStreams(providerQueries, episode, meta, split, requestSignal),
     getConsumetStreams(
       candidates[0] || titleParam || englishTitleParam,
       episode,
       meta,
+      requestSignal,
     ),
   ]);
 

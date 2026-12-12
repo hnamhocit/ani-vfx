@@ -18,14 +18,13 @@ export function NavbarAccount({
   watchlistCount: number;
   historyCount: number;
 }) {
-  const {
-    user,
-    isAuthenticated,
-    logout,
-    checkAuth,
-    login,
-    isLoading: isAuthLoading,
-  } = useUserStore();
+  const user = useUserStore((state) => state.user);
+  const isAuthenticated = useUserStore((state) => state.isAuthenticated);
+  const logout = useUserStore((state) => state.logout);
+  const checkAuth = useUserStore((state) => state.checkAuth);
+  const login = useUserStore((state) => state.login);
+  const isAuthLoading = useUserStore((state) => state.isLoading);
+  const authError = useUserStore((state) => state.error);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -124,19 +123,29 @@ export function NavbarAccount({
       )}
     </div>
   ) : (
-    <button
-      type="button"
-      onClick={() => login()}
-      disabled={isAuthLoading}
-      className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 whitespace-nowrap"
-      title="Đăng nhập với VNTEZ IAM"
-    >
-      {isAuthLoading ? (
-        <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
-      ) : (
-        <User className="hidden sm:block w-4 h-4 shrink-0" />
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => void login()}
+        disabled={isAuthLoading}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 whitespace-nowrap"
+        title="Đăng nhập với VNTEZ IAM"
+      >
+        {isAuthLoading ? (
+          <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
+        ) : (
+          <User className="hidden sm:block w-4 h-4 shrink-0" />
+        )}
+        <span>{isAuthLoading ? "..." : "Đăng nhập"}</span>
+      </button>
+      {authError && (
+        <p
+          role="alert"
+          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-rose-500/30 bg-[#19121a] px-3 py-2 text-xs leading-relaxed text-rose-200 shadow-xl"
+        >
+          {authError}
+        </p>
       )}
-      <span>{isAuthLoading ? "..." : "Đăng nhập"}</span>
-    </button>
+    </div>
   );
 }

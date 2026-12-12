@@ -2,15 +2,22 @@
 
 import { ArrowUpRight, Play } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
-import { getLatestEpisodeProgress, useUserStore } from "@/store/useUserStore";
+import { indexEpisodeProgress, useUserStore } from "@/store/useUserStore";
 import { getWatchAction } from "@/utils/watch-action";
+import { useI18n } from "@/i18n/LocaleProvider";
 
 export function WelcomeHeader() {
-  const { user, isAuthenticated } = useUserStore();
+  const user = useUserStore((s) => s.user);
+  const isAuthenticated = useUserStore((s) => s.isAuthenticated);
   const watchProgress = useUserStore((s) => s.watchProgress);
   const history = useAnimeAppStore((s) => s.history);
+  const { t } = useI18n();
+  const progressByAnime = useMemo(
+    () => indexEpisodeProgress(watchProgress),
+    [watchProgress],
+  );
 
   const [greeting, setGreeting] = useState<{ text: string; emoji: string }>({
     text: "Chào buổi tối",
@@ -35,11 +42,11 @@ export function WelcomeHeader() {
 
   let latestAnime = history[0];
   let latest = latestAnime
-    ? getLatestEpisodeProgress(watchProgress, latestAnime.id)
+    ? (progressByAnime.get(latestAnime.id)?.latest ?? null)
     : null;
 
   for (const anime of history.slice(1)) {
-    const progress = getLatestEpisodeProgress(watchProgress, anime.id);
+    const progress = progressByAnime.get(anime.id)?.latest ?? null;
     if (
       progress &&
       (!latest || progress.progress.updatedAt > latest.progress.updatedAt)
@@ -62,7 +69,7 @@ export function WelcomeHeader() {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-purple-300 transition-colors group"
         >
-          <span>Made by</span>
+          <span>{t("Made by")}</span>
           <span className="font-bold text-purple-300 group-hover:text-white underline decoration-purple-400/50 underline-offset-2">
             Nguyen Hoang Nam
           </span>
@@ -70,9 +77,9 @@ export function WelcomeHeader() {
         </a>
 
         <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white font-heading tracking-normal leading-tight">
-          <span>{greeting.text}, </span>
+          <span>{t(greeting.text)}, </span>
           <span className="bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent">
-            {isAuthenticated && displayName ? displayName : "Bạn hữu anime"}!
+            {isAuthenticated && displayName ? displayName : t("Bạn hữu anime")}!
           </span>{" "}
           <span>{greeting.emoji}</span>
         </h1>

@@ -7,27 +7,18 @@ import { useUserStore } from "@/store/useUserStore";
 import { useWatchStore } from "@/store/useWatchStore";
 import { formatTime } from "@/utils/date-time";
 import { listAnimeEpisodes } from "@/utils/episodes";
-
-interface WatchEpisodeItem {
-  id: number;
-  title?: string;
-}
-
-interface WatchEpisodeAnime {
-  status?: string | null;
-  episodes?: number | null;
-  nextAiringEpisode?: { episode: number } | null;
-}
+import { useI18n } from "@/i18n/LocaleProvider";
 
 const CHUNK_SIZE = 100;
 
 export function WatchEpisodeSelector() {
+  const { t } = useI18n();
   const isWatched = useUserStore((s) => s.isWatched);
   const getProgress = useUserStore((s) => s.getProgress);
 
   const animeId = useWatchStore((s) => s.animeId);
-  const anime = useWatchStore((s) => s.anime) as WatchEpisodeAnime | null;
-  const episodes = useWatchStore((s) => s.episodes) as WatchEpisodeItem[];
+  const anime = useWatchStore((s) => s.anime);
+  const episodes = useWatchStore((s) => s.episodes);
   const currentEpisode = useWatchStore((s) => s.currentEpisode);
   const episodeSearch = useWatchStore((s) => s.episodeSearch);
   const setEpisodeSearch = useWatchStore((s) => s.setEpisodeSearch);
@@ -95,10 +86,10 @@ export function WatchEpisodeSelector() {
         <div className="flex items-center gap-2.5">
           <Tv className="w-5 h-5 text-emerald-400 shrink-0" />
           <h3 className="font-heading text-base sm:text-lg font-black text-white">
-            Chọn tập phim
+            {t("Chọn tập phim")}
           </h3>
           <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-500/30">
-            {totalEpisodes} tập
+            {totalEpisodes} {t("tập")}
           </span>
         </div>
 
@@ -109,13 +100,13 @@ export function WatchEpisodeSelector() {
             inputMode="numeric"
             value={episodeSearch}
             onChange={(e) => setEpisodeSearch(e.target.value)}
-            placeholder={`Tìm tập (1-${totalEpisodes})...`}
+            placeholder={t("Tìm tập ({total})...", { total: totalEpisodes })}
             className="w-full bg-[#1a1d2e] border border-purple-500/30 rounded-xl pl-9 pr-9 py-1.5 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-purple-400 transition"
           />
           {episodeSearch.trim() && (
             <button
               type="submit"
-              title="Nhảy tới tập này"
+              title={t("Nhảy tới tập này")}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition cursor-pointer"
             >
               <CornerDownLeft className="w-3.5 h-3.5" />
@@ -162,8 +153,8 @@ export function WatchEpisodeSelector() {
               }}
               title={
                 epProg && epProg.currentTime > 0
-                  ? `Tập ${ep.id} - Đã xem đến ${formatTime(epProg.currentTime)}`
-                  : `Tập ${ep.id}`
+                  ? `${t("Tập")} ${ep.id} - ${t("Đã xem đến")} ${formatTime(epProg.currentTime)}`
+                  : `${t("Tập")} ${ep.id}`
               }
               className={`relative flex flex-col items-center justify-center min-h-[44px] p-2 rounded-xl border transition-all cursor-pointer font-heading font-black text-xs sm:text-sm active:scale-95 ${
                 isCurrent

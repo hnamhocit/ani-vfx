@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { AniListMediaTitle } from "@/types/anilist";
 
 interface HeroBackdropMedia {
-  title?: AniListMediaTitle;
+  title?: AniListMediaTitle | null;
   bannerImage?: string | null;
-  coverImage?: { extraLarge?: string | null; large?: string | null };
+  coverImage?: { extraLarge?: string | null; large?: string | null } | null;
   trailer?: { id?: string | null; site?: string | null } | null;
 }
 

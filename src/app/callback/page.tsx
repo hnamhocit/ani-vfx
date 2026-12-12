@@ -3,37 +3,50 @@
 import { AlertCircle, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useUserStore } from "@/store/useUserStore";
+import { useEffect, useRef, useState } from "react";
+import { consumePostLoginPath, useUserStore } from "@/store/useUserStore";
 
 export default function CallbackPage() {
   const router = useRouter();
-  const { handleAuthCallback } = useUserStore();
+  const handleAuthCallback = useUserStore((state) => state.handleAuthCallback);
+  const login = useUserStore((state) => state.login);
+  const isLoginLoading = useUserStore((state) => state.isLoading);
 
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading",
   );
   const [userName, setUserName] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const callbackPromiseRef = useRef<ReturnType<
+    typeof handleAuthCallback
+  > | null>(null);
 
   useEffect(() => {
     let isMounted = true;
+    let redirectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    async function processCallback() {
-      try {
-        const result = await handleAuthCallback(
-          `${window.location.origin}/callback`,
-        );
+    // App Router Strict Mode replays effects in development. Share the same
+    // callback operation because the SDK consumes each OAuth transaction once.
+    let callbackPromise = callbackPromiseRef.current;
+    if (!callbackPromise) {
+      callbackPromise = handleAuthCallback(
+        `${window.location.origin}/callback`,
+      );
+      callbackPromiseRef.current = callbackPromise;
+    }
 
+    void callbackPromise
+      .then((result) => {
         if (!isMounted) return;
         setUserName(result.user.name || result.user.email || "Thành viên");
         setStatus("success");
 
-        // Redirect back to home after 1.2s
-        setTimeout(() => {
-          router.push("/");
+        // Return to the route where sign-in started after 1.2s.
+        redirectTimer = setTimeout(() => {
+          router.replace(consumePostLoginPath());
         }, 1200);
-      } catch (err: unknown) {
+      })
+      .catch((err: unknown) => {
         if (!isMounted) return;
         const message =
           err instanceof Error
@@ -41,13 +54,11 @@ export default function CallbackPage() {
             : "Không thể hoàn tất xác thực từ VNTEZ IAM.";
         setErrorMessage(message);
         setStatus("error");
-      }
-    }
-
-    processCallback();
+      });
 
     return () => {
       isMounted = false;
+      if (redirectTimer) clearTimeout(redirectTimer);
     };
   }, [handleAuthCallback, router]);
 
@@ -80,7 +91,7 @@ export default function CallbackPage() {
                 <Sparkles className="w-4 h-4 text-amber-400" />
               </h2>
               <p className="text-xs text-emerald-300">
-                Đăng nhập VNTEZ thành công. Đang chuyển hướng về trang chủ...
+                Đăng nhập VNTEZ thành công. Đang quay lại trang trước...
               </p>
             </div>
           </div>
@@ -108,10 +119,11 @@ export default function CallbackPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => window.location.reload()}
-                className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-md"
+                onClick={() => void login()}
+                disabled={isLoginLoading}
+                className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-md disabled:opacity-60"
               >
-                Thử lại
+                {isLoginLoading ? "Đang chuyển đến VNTEZ…" : "Đăng nhập lại"}
               </button>
             </div>
           </div>

@@ -2,15 +2,16 @@ import { create } from "zustand";
 import { anilistApi } from "@/services/anilist";
 import { fetchEpisodeStream } from "@/services/streaming";
 import type { EpisodeProgress } from "@/store/useUserStore";
-import type { AniListMediaForSeasons } from "@/types/anilist";
+import type { AniListMedia, AniListMediaForSeasons } from "@/types/anilist";
 import type { StreamServer } from "@/types/stream";
 import { isAnimeUpcoming } from "@/utils/anime";
+import type { AnimeEpisodeItem } from "@/utils/episodes";
 
 interface WatchState {
   animeId: number | null;
-  anime: any | null;
-  episodes: any[];
-  recommendations: any[];
+  anime: AniListMedia | null;
+  episodes: AnimeEpisodeItem[];
+  recommendations: AniListMedia[];
   relations: AniListMediaForSeasons | null;
   isLoading: boolean;
   error: string | null;
@@ -27,6 +28,7 @@ interface WatchState {
 
   showResumePrompt: boolean;
   resumeTime: number;
+  setResumeTime: (time: number) => void;
   nextEpisodeCountdown: number | null;
 
   liked: boolean;
@@ -37,7 +39,7 @@ interface WatchState {
   fetchWatchData: (
     id: number,
     initialEpisode: number,
-    addToHistory: (anime: any) => void,
+    addToHistory: (anime: AniListMedia) => void,
   ) => Promise<void>;
   fetchStream: (
     episode: number,
@@ -75,6 +77,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   playerMode: "hls",
   showResumePrompt: false,
   resumeTime: 0,
+  setResumeTime: (resumeTime) => set({ resumeTime }),
   nextEpisodeCountdown: null,
   liked: false,
   likeCount: 0,
@@ -115,7 +118,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
     if (get().animeId !== id) return;
 
     if (animeRes.status === "fulfilled" && animeRes.value.data) {
-      const animeData = animeRes.value.data as any;
+      const animeData = animeRes.value.data;
       addToHistory(animeData);
       set({
         anime: animeData,
@@ -128,22 +131,16 @@ export const useWatchStore = create<WatchState>((set, get) => ({
       set({ error: "Không thể tải thông tin anime này." });
     }
 
-    const rawRecs =
+    const recommendations =
       recsRes.status === "fulfilled"
-        ? (recsRes.value.data as
-            | { nodes?: Array<{ mediaRecommendation?: unknown }> }
-            | unknown[])
-        : null;
-
-    const normalizedRecs = Array.isArray(rawRecs)
-      ? rawRecs
-      : Array.isArray(rawRecs?.nodes)
-        ? rawRecs.nodes.map((n) => n.mediaRecommendation).filter(Boolean)
+        ? (recsRes.value.data.nodes?.flatMap((node) =>
+            node.mediaRecommendation ? [node.mediaRecommendation] : [],
+          ) ?? [])
         : [];
 
     set({
       episodes: epsRes.status === "fulfilled" ? epsRes.value.data || [] : [],
-      recommendations: normalizedRecs.slice(0, 15),
+      recommendations: recommendations.slice(0, 15),
       relations: relsRes.status === "fulfilled" ? relsRes.value.data : null,
       isLoading: false,
     });
@@ -189,8 +186,8 @@ export const useWatchStore = create<WatchState>((set, get) => ({
         {
           anilistId: animeId,
           episode: currentEpisode,
-          title: anime.title?.romaji,
-          englishTitle: anime.title?.english,
+          title: anime.title?.romaji ?? undefined,
+          englishTitle: anime.title?.english ?? undefined,
         },
         signal,
       );

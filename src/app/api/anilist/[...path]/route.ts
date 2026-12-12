@@ -1,14 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { queryAniList } from "./graphql";
 import {
+  getAnimeThemes,
   getCharacters,
   getFull,
+  getProductionStaff,
   getRecommendations,
   getVideos,
 } from "./media-details";
 import { getEpisodes } from "./media-episodes";
+import { getAnimeTags, getExploreAnime } from "./media-explore";
 import { handleMediaList } from "./media-list";
 import { getRelations } from "./media-relations";
+import { getStaff } from "./media-staff";
 
 export async function GET(
   req: NextRequest,
@@ -28,6 +32,9 @@ export async function GET(
       );
       return NextResponse.json({ data: genres });
     }
+
+    if (targetPath === "tags/anime") return await getAnimeTags();
+    if (targetPath === "explore") return await getExploreAnime(searchParams);
 
     if (
       ["anime", "top/anime", "seasons/now", "schedules"].includes(targetPath)
@@ -60,9 +67,21 @@ export async function GET(
       return await getRecommendations(Number(recMatch[1]));
     }
 
+    const staffCreditsMatch = targetPath.match(/^anime\/(\d+)\/staff-credits$/);
+    if (staffCreditsMatch)
+      return await getProductionStaff(Number(staffCreditsMatch[1]));
+
+    const themesMatch = targetPath.match(/^anime\/(\d+)\/themes$/);
+    if (themesMatch) return await getAnimeThemes(Number(themesMatch[1]));
+
     const relMatch = targetPath.match(/^anime\/(\d+)\/relations$/);
     if (relMatch) {
       return await getRelations(Number(relMatch[1]));
+    }
+
+    const staffMatch = targetPath.match(/^staff\/(\d+)$/);
+    if (staffMatch) {
+      return await getStaff(Number(staffMatch[1]));
     }
 
     return NextResponse.json({ error: "Not found" }, { status: 404 });

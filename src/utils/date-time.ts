@@ -18,7 +18,10 @@ export function formatVietnameseTime(seconds: number): string {
   return `${mins}p:${secs < 10 ? "0" : ""}${secs}s`;
 }
 
-export function formatRelativeDay(timestamp: number): string {
+export function formatRelativeDay(
+  timestamp: number,
+  locale: "vi" | "en" = "vi",
+): string {
   const now = new Date();
   const target = new Date(timestamp);
   const startOfToday = new Date(
@@ -33,6 +36,11 @@ export function formatRelativeDay(timestamp: number): string {
   ).getTime();
   const diffDays = Math.round((startOfToday - startOfTarget) / 86400000);
 
+  if (locale === "en") {
+    if (diffDays <= 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    return `${diffDays} days ago`;
+  }
   if (diffDays <= 0) return "Hôm nay";
   if (diffDays === 1) return "Hôm qua";
   return `${diffDays} ngày trước`;

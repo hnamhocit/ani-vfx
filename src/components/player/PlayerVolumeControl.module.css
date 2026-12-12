@@ -1,10 +1,11 @@
 .slider {
   --track: linear-gradient(
     to right,
-    #c4b5fd 0% var(--volume-fill),
+    #a78bfa 0% var(--volume-fill),
     #52525b var(--volume-fill) 100%
   );
   appearance: none;
+  accent-color: #a78bfa;
   height: 2rem;
   margin: 0;
   background: transparent;

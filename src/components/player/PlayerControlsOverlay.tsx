@@ -4,12 +4,14 @@ import {
   Maximize,
   Minimize,
   Pause,
+  PictureInPicture2,
   Play,
   RotateCcw,
   RotateCw,
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { formatTime } from "@/utils/date-time";
 import { PlayerQualityMenu } from "./PlayerQualityMenu";
 import { PlayerScrubBar } from "./PlayerScrubBar";
@@ -33,6 +35,8 @@ interface PlayerControlsOverlayProps {
   isFullscreen: boolean;
   hasPrevEpisode?: boolean;
   hasNextEpisode?: boolean;
+  onMiniPlayer?: () => void;
+  isMiniPlayerActive?: boolean;
   qualityLevels: QualityOption[];
   selectedQuality: number;
   activeAutoHeight: number | null;
@@ -71,6 +75,8 @@ export function PlayerControlsOverlay({
   isFullscreen,
   hasPrevEpisode,
   hasNextEpisode,
+  onMiniPlayer,
+  isMiniPlayerActive,
   qualityLevels,
   selectedQuality,
   activeAutoHeight,
@@ -91,6 +97,7 @@ export function PlayerControlsOverlay({
   onSelectQuality,
   onToggleFullscreen,
 }: PlayerControlsOverlayProps) {
+  const { t } = useI18n();
   const displayedTime = isDragging ? dragTime : currentTime;
 
   return (
@@ -234,6 +241,20 @@ export function PlayerControlsOverlay({
           </div>
 
           <div className="relative flex items-center gap-1.5 sm:gap-2.5">
+            {onMiniPlayer && (
+              <button
+                type="button"
+                onClick={onMiniPlayer}
+                disabled={isMiniPlayerActive}
+                className="rounded-lg p-1.5 text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={t(
+                  isMiniPlayerActive ? "Đang phát mini" : "Mini player",
+                )}
+                title={t(isMiniPlayerActive ? "Đang phát mini" : "Mini player")}
+              >
+                <PictureInPicture2 className="size-4 sm:size-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onCyclePlaybackRate}

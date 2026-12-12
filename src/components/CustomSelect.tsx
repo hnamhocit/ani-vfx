@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 export interface SelectOption {
   value: string;
@@ -32,9 +32,30 @@ export function CustomSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const id = useId();
+  const listboxId = `custom-select-${id}`;
 
   const selectedOption = options.find((opt) => opt.value === value);
+
+  const openMenu = () => {
+    const selectedIndex = options.findIndex((option) => option.value === value);
+    setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setIsOpen(true);
+  };
+
+  const selectOption = (nextValue: string) => {
+    onChange(nextValue);
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (isOpen && highlightedIndex >= 0) {
+      optionRefs.current[highlightedIndex]?.focus({ preventScroll: true });
+    }
+  }, [highlightedIndex, isOpen]);
 
   // Close on outside click
   useEffect(() => {
@@ -57,11 +78,9 @@ export function CustomSelect({
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!isOpen) {
-      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        setIsOpen(true);
-        const idx = options.findIndex((opt) => opt.value === value);
-        setHighlightedIndex(idx >= 0 ? idx : 0);
+        openMenu();
       }
       return;
     }
@@ -69,6 +88,7 @@ export function CustomSelect({
     if (e.key === "Escape") {
       e.preventDefault();
       setIsOpen(false);
+      triggerRef.current?.focus();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setHighlightedIndex((prev) => (prev + 1) % options.length);
@@ -80,8 +100,7 @@ export function CustomSelect({
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       if (highlightedIndex >= 0 && highlightedIndex < options.length) {
-        onChange(options[highlightedIndex].value);
-        setIsOpen(false);
+        selectOption(options[highlightedIndex].value);
       }
     }
   };
@@ -91,18 +110,25 @@ export function CustomSelect({
       ref={containerRef}
       className={`relative select-none ${className}`}
       onKeyDown={handleKeyDown}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsOpen(false);
+        }
+      }}
     >
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
         aria-label={ariaLabel || selectedOption?.label || placeholder}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0e1017] border transition-all text-xs sm:text-sm cursor-pointer ${
+        onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
+        className={`flex min-h-10 w-full items-center justify-between gap-2.5 rounded-md border bg-[#141620] px-3 py-2.5 text-left text-sm transition-colors ${
           isOpen
-            ? "border-[#7950f2] ring-2 ring-[#7950f2]/30 text-white shadow-lg shadow-purple-600/15"
-            : "border-purple-500/25 hover:border-purple-500/60 text-zinc-200 hover:text-white"
+            ? "border-violet-400/70 text-white ring-2 ring-violet-400/15"
+            : "border-white/10 text-zinc-200 hover:border-white/20 hover:text-white"
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0 truncate">
@@ -113,7 +139,7 @@ export function CustomSelect({
         </div>
 
         <ChevronDown
-          className={`w-4 h-4 text-purple-400 flex-shrink-0 transition-transform duration-200 ${
+          className={`size-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
@@ -122,52 +148,51 @@ export function CustomSelect({
       {/* Custom Dropdown Menu Popover */}
       {isOpen && (
         <div
-          ref={listRef}
+          id={listboxId}
           role="listbox"
-          tabIndex={-1}
-          className="absolute left-0 right-0 top-full mt-1.5 z-40 max-h-60 overflow-y-auto rounded-xl bg-[#161926] border border-purple-500/30 shadow-2xl shadow-black/90 backdrop-blur-xl py-1.5 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150"
+          aria-label={ariaLabel || selectedOption?.label || placeholder}
+          className="absolute left-0 right-0 top-full z-40 mt-1 max-h-60 overflow-y-auto rounded-md border border-white/10 bg-[#161821] py-1 shadow-xl shadow-black/50 animate-in fade-in-0 zoom-in-95 duration-150"
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;
             const isHighlighted = idx === highlightedIndex;
 
             return (
-              <div
+              <button
                 key={option.value}
-                role="option"
-                tabIndex={0}
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(option.value);
-                  setIsOpen(false);
+                ref={(element) => {
+                  optionRefs.current[idx] = element;
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onChange(option.value);
-                    setIsOpen(false);
-                  }
+                type="button"
+                id={`${listboxId}-option-${idx}`}
+                role="option"
+                aria-posinset={idx + 1}
+                aria-setsize={options.length}
+                aria-selected={isSelected}
+                tabIndex={highlightedIndex === idx ? 0 : -1}
+                onClick={() => {
+                  selectOption(option.value);
                 }}
                 onMouseEnter={() => setHighlightedIndex(idx)}
-                className={`relative flex items-center justify-between px-3.5 py-2 text-xs sm:text-sm cursor-pointer transition-colors ${
+                className={`relative flex min-h-9 w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors ${
                   isSelected
-                    ? "bg-[#7950f2]/25 text-purple-200 font-semibold"
+                    ? "bg-violet-500/15 font-medium text-violet-100"
                     : isHighlighted
-                      ? "bg-[#242940] text-white"
-                      : "text-zinc-300 hover:bg-[#1f2438] hover:text-white"
+                      ? "bg-white/[0.07] text-white"
+                      : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   {option.icon && (
-                    <span className="text-purple-400">{option.icon}</span>
+                    <span className="text-violet-300">{option.icon}</span>
                   )}
                   <span className="truncate">{option.label}</span>
                 </div>
 
                 {isSelected && (
-                  <Check className="w-4 h-4 text-[#9775fa] flex-shrink-0 ml-2" />
+                  <Check className="ml-2 size-4 shrink-0 text-violet-300" />
                 )}
-              </div>
+              </button>
             );
           })}
         </div>

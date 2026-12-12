@@ -3,8 +3,10 @@
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { homeCategoryHref } from "@/utils/home-categories";
+import { useI18n } from "@/i18n/LocaleProvider";
 
 export function Footer() {
+  const { t } = useI18n();
   return (
     <footer className="w-full bg-[#08090e] border-t border-purple-500/15 text-zinc-400 font-sans mt-16 select-none">
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-14 py-8 sm:py-10 space-y-6">
@@ -23,8 +25,9 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Khám phá dữ liệu anime phong phú, theo dõi lịch phát sóng và trải
-              nghiệm xem phim nhanh chóng với dữ liệu từ AniList.
+              {t(
+                "Khám phá dữ liệu anime phong phú, theo dõi lịch phát sóng và trải nghiệm xem phim nhanh chóng với dữ liệu từ AniList.",
+              )}
             </p>
           </div>
 
@@ -34,25 +37,25 @@ export function Footer() {
               href="/"
               className="text-zinc-300 hover:text-purple-300 transition-colors"
             >
-              Trang chủ
+              {t("Trang chủ")}
             </Link>
             <Link
               href={homeCategoryHref("now")}
               className="text-zinc-300 hover:text-purple-300 transition-colors"
             >
-              Đang phát sóng
+              {t("Đang phát sóng")}
             </Link>
             <Link
               href={homeCategoryHref("popular")}
               className="text-zinc-300 hover:text-purple-300 transition-colors"
             >
-              Top thịnh hành
+              {t("Top thịnh hành")}
             </Link>
             <Link
               href={homeCategoryHref("upcoming")}
               className="text-zinc-300 hover:text-purple-300 transition-colors"
             >
-              Sắp ra mắt
+              {t("Sắp ra mắt")}
             </Link>
             <a
               href="https://anilist.co"
@@ -69,12 +72,15 @@ export function Footer() {
         {/* Bottom Sub-Row: Copyright & Legal Disclaimer */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-[11px] sm:text-xs text-zinc-500 leading-relaxed">
           <p>
-            © 2026 <span className="text-zinc-300 font-bold">AniVFX</span> • Dữ
-            liệu & hình ảnh thuộc quyền sở hữu của các tác giả và AniList.
+            © 2026 <span className="text-zinc-300 font-bold">AniVFX</span> •{" "}
+            {t(
+              "Dữ liệu & hình ảnh thuộc quyền sở hữu của các tác giả và AniList.",
+            )}
           </p>
           <p>
-            Website phi thương mại phục vụ mục đích học tập & giải trí cá nhân.
-            Không lưu trữ tệp video trên máy chủ.
+            {t(
+              "Website phi thương mại phục vụ mục đích học tập & giải trí cá nhân. Không lưu trữ tệp video trên máy chủ.",
+            )}
           </p>
         </div>
       </div>

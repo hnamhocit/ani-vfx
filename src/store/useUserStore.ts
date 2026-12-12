@@ -4,6 +4,53 @@ import { persist } from "zustand/middleware";
 
 // Client-side singleton for VntezClient with App ID 'ani-vfx'
 let vntezInstance: VntezClient | null = null;
+const POST_LOGIN_REDIRECT_KEY = "ani-vfx-post-login-redirect";
+
+function rememberPostLoginPath() {
+  if (typeof window === "undefined") return;
+
+  const { pathname, search, hash } = window.location;
+  if (pathname === "/callback" || pathname.startsWith("/callback/")) return;
+
+  try {
+    window.sessionStorage.setItem(
+      POST_LOGIN_REDIRECT_KEY,
+      `${pathname}${search}${hash}`,
+    );
+  } catch {
+    // Login still works when browser storage is unavailable.
+  }
+}
+
+export function consumePostLoginPath(): string {
+  if (typeof window === "undefined") return "/";
+
+  let savedPath: string | null = null;
+  try {
+    savedPath = window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+    window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+  } catch {
+    return "/";
+  }
+
+  if (!savedPath || !savedPath.startsWith("/") || savedPath.startsWith("//")) {
+    return "/";
+  }
+
+  try {
+    const destination = new URL(savedPath, window.location.origin);
+    if (
+      destination.origin !== window.location.origin ||
+      destination.pathname === "/callback" ||
+      destination.pathname.startsWith("/callback/")
+    ) {
+      return "/";
+    }
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return "/";
+  }
+}
 
 function getVntez(): VntezClient | null {
   if (typeof window === "undefined") return null;
@@ -28,7 +75,6 @@ export interface EpisodeProgress {
 interface UserState {
   // Auth state
   user: VntezUser | null;
-  token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -37,15 +83,15 @@ interface UserState {
   watchProgress: Record<string, EpisodeProgress>;
   autoPlayNextEpisode: boolean;
   setAutoPlayNextEpisode: (enabled: boolean) => void;
+  syncToAniList: boolean;
+  setSyncToAniList: (enabled: boolean) => void;
 
   // Auth actions
   login: (redirectUri?: string) => Promise<void>;
   logout: (redirectUrl?: string) => void;
   checkAuth: () => void;
-  handleAuthCallback: (
-    redirectUri?: string,
-  ) => Promise<{ accessToken: string; user: VntezUser }>;
-  setUser: (user: VntezUser | null, token: string | null) => void;
+  handleAuthCallback: (redirectUri?: string) => Promise<{ user: VntezUser }>;
+  setUser: (user: VntezUser | null) => void;
 
   // Video progress & tracking actions
   saveProgress: (
@@ -58,6 +104,64 @@ interface UserState {
   markWatched: (animeId: number, epNumber: number) => void;
   isWatched: (animeId: number, epNumber: number) => boolean;
   getWatchedEpisodesForAnime: (animeId: number) => number[];
+}
+
+const MAX_PROGRESS_ENTRIES = 5_000;
+const PROGRESS_PRUNE_THRESHOLD = 5_100;
+
+export interface AnimeProgressIndexEntry {
+  latest: { episode: number; progress: EpisodeProgress } | null;
+  watchedEpisodes: number[];
+}
+
+function retainRecentProgress(
+  progress: Record<string, EpisodeProgress>,
+): Record<string, EpisodeProgress> {
+  const entries = Object.entries(progress);
+  if (entries.length <= PROGRESS_PRUNE_THRESHOLD) return progress;
+  entries.sort(([, left], [, right]) => left.updatedAt - right.updatedAt);
+  return Object.fromEntries(entries.slice(-MAX_PROGRESS_ENTRIES));
+}
+
+export function indexEpisodeProgress(
+  watchProgress: UserState["watchProgress"],
+): Map<number, AnimeProgressIndexEntry> {
+  const index = new Map<number, AnimeProgressIndexEntry>();
+
+  for (const [key, progress] of Object.entries(watchProgress)) {
+    const separator = key.lastIndexOf("_");
+    if (separator <= 0) continue;
+    const animeId = Number(key.slice(0, separator));
+    const episode = Number(key.slice(separator + 1));
+    if (
+      !Number.isSafeInteger(animeId) ||
+      animeId <= 0 ||
+      !Number.isSafeInteger(episode) ||
+      episode <= 0
+    )
+      continue;
+
+    let animeProgress = index.get(animeId);
+    if (!animeProgress) {
+      animeProgress = { latest: null, watchedEpisodes: [] };
+      index.set(animeId, animeProgress);
+    }
+
+    if (
+      !animeProgress.latest ||
+      progress.updatedAt > animeProgress.latest.progress.updatedAt
+    ) {
+      animeProgress.latest = { episode, progress };
+    }
+    if (progress.completed || progress.percentage >= 85) {
+      animeProgress.watchedEpisodes.push(episode);
+    }
+  }
+
+  for (const animeProgress of index.values()) {
+    animeProgress.watchedEpisodes.sort((left, right) => left - right);
+  }
+  return index;
 }
 
 export function getLatestEpisodeProgress(
@@ -81,7 +185,6 @@ export const useUserStore = create<UserState>()(
   persist(
     (set, get) => ({
       user: null,
-      token: null,
       isAuthenticated: false,
       isLoading: false,
       error: null,
@@ -89,11 +192,14 @@ export const useUserStore = create<UserState>()(
       autoPlayNextEpisode: true,
       setAutoPlayNextEpisode: (enabled) =>
         set({ autoPlayNextEpisode: enabled }),
+      syncToAniList: false,
+      setSyncToAniList: (enabled) => set({ syncToAniList: enabled }),
 
       // Login redirect using VNTEZ IAM OAuth PKCE
       login: async (redirectUri?: string) => {
         const vntez = getVntez();
         if (!vntez) return;
+        rememberPostLoginPath();
         set({ isLoading: true, error: null });
         try {
           const targetRedirect =
@@ -123,12 +229,11 @@ export const useUserStore = create<UserState>()(
           const result = await vntez.auth.handleCallback(targetRedirect);
           set({
             user: result.user,
-            token: result.accessToken,
             isAuthenticated: true,
             isLoading: false,
             error: null,
           });
-          return result;
+          return { user: result.user };
         } catch (err: unknown) {
           const message =
             err instanceof Error ? err.message : "Xử lý đăng nhập lỗi";
@@ -144,21 +249,19 @@ export const useUserStore = create<UserState>()(
         try {
           const isAuth = vntez.auth.isAuthenticated();
           const user = vntez.auth.getUser();
-          const token = vntez.auth.getToken();
           set({
             isAuthenticated: isAuth && !!user,
             user: user || null,
-            token: token || null,
           });
         } catch {
-          set({ isAuthenticated: false, user: null, token: null });
+          set({ isAuthenticated: false, user: null });
         }
       },
 
       // Sign out
       logout: (redirectUrl?: string) => {
         const vntez = getVntez();
-        set({ user: null, token: null, isAuthenticated: false });
+        set({ user: null, isAuthenticated: false });
         if (vntez) {
           try {
             vntez.auth.signOut(
@@ -174,10 +277,9 @@ export const useUserStore = create<UserState>()(
       },
 
       // Set user manually (e.g. demo mode)
-      setUser: (user, token) => {
+      setUser: (user) => {
         set({
           user,
-          token,
           isAuthenticated: !!user,
         });
       },
@@ -198,7 +300,7 @@ export const useUserStore = create<UserState>()(
         const isCompleted = percentage >= 85 || duration - currentTime <= 15;
 
         set((state) => ({
-          watchProgress: {
+          watchProgress: retainRecentProgress({
             ...state.watchProgress,
             [key]: {
               currentTime: Math.floor(currentTime),
@@ -207,7 +309,7 @@ export const useUserStore = create<UserState>()(
               updatedAt: Date.now(),
               completed: isCompleted,
             },
-          },
+          }),
         }));
       },
 
@@ -230,7 +332,7 @@ export const useUserStore = create<UserState>()(
         const current = get().watchProgress[key];
         const duration = current?.duration || 1440;
         set((state) => ({
-          watchProgress: {
+          watchProgress: retainRecentProgress({
             ...state.watchProgress,
             [key]: {
               currentTime: duration,
@@ -239,7 +341,7 @@ export const useUserStore = create<UserState>()(
               updatedAt: Date.now(),
               completed: true,
             },
-          },
+          }),
         }));
       },
 
@@ -260,12 +362,23 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: "ani-vfx-user-storage",
+      version: 2,
+      migrate: (persistedState) => {
+        const state = persistedState as Partial<UserState>;
+        return {
+          user: null,
+          isAuthenticated: false,
+          watchProgress: retainRecentProgress(state.watchProgress ?? {}),
+          autoPlayNextEpisode: state.autoPlayNextEpisode ?? true,
+          syncToAniList: state.syncToAniList ?? false,
+        };
+      },
       partialize: (state) => ({
         user: state.user,
-        token: state.token,
         isAuthenticated: state.isAuthenticated,
         watchProgress: state.watchProgress,
         autoPlayNextEpisode: state.autoPlayNextEpisode,
+        syncToAniList: state.syncToAniList,
       }),
     },
   ),

@@ -15,10 +15,12 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAnimeApp } from "@/context/AnimeAppContext";
+import type { AniListMedia } from "@/types/anilist";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { HeroBackdrop } from "./home/HeroBackdrop";
 
 interface HeroSectionProps {
-  featuredList: any[];
+  featuredList: AniListMedia[];
   isLoading?: boolean;
 }
 
@@ -30,6 +32,7 @@ export function HeroSection({
 }: HeroSectionProps) {
   const { isBookmarked, toggleBookmark, openTrailerModal, addToHistory } =
     useAnimeApp();
+  const { t } = useI18n();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -141,7 +144,7 @@ export function HeroSection({
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#7950f2]/35 text-purple-200 border border-purple-500/50 text-[11px] sm:text-xs font-semibold backdrop-blur-md shadow-sm">
               <Sparkles className="w-3 h-3 text-[#b197fc]" />
-              Đang phát sóng
+              {t("Đang phát sóng")}
             </span>
             {score && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-amber-400 text-black text-[11px] sm:text-xs font-black shadow-md">
@@ -201,7 +204,7 @@ export function HeroSection({
               <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/25 flex items-center justify-center group-hover/btn:scale-110 transition-transform shrink-0">
                 <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white text-white ml-0.5" />
               </div>
-              <span className="truncate">Xem Trailer</span>
+              <span className="truncate">{t("Xem Trailer")}</span>
             </button>
             <Link
               href={`/anime/${currentAnime.id}`}
@@ -209,7 +212,7 @@ export function HeroSection({
               className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-100 hover:text-white border border-purple-500/30 hover:border-purple-500/60 font-semibold text-xs sm:text-sm md:text-base backdrop-blur-md transition-all shadow-lg active:scale-95"
             >
               <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400 shrink-0" />
-              <span>Chi tiết</span>
+              <span>{t("Chi tiết anime")}</span>
             </Link>
             <button
               type="button"
@@ -238,7 +241,7 @@ export function HeroSection({
                     type="button"
                     onClick={() => goToSlide(idx)}
                     className={`relative px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-300 cursor-pointer overflow-hidden backdrop-blur-md ${isActive ? "bg-[#7950f2]/40 text-white border border-purple-500/70 shadow-lg shadow-purple-600/30" : "bg-white/5 md:bg-black/60 text-zinc-400 hover:text-white border border-white/10 hover:bg-black/80"}`}
-                    title={anime.title?.english || anime.title?.romaji}
+                    title={anime.title?.english || anime.title?.romaji || undefined}
                     aria-label={`Slide ${idx + 1}`}
                   >
                     <span>0{idx + 1}</span>

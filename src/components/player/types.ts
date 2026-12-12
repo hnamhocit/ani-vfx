@@ -14,6 +14,8 @@ export interface CustomVideoPlayerProps {
   hasNextEpisode?: boolean;
   onPrevEpisode?: () => void;
   onNextEpisode?: () => void;
+  onMiniPlayer?: () => void;
+  isMiniPlayerActive?: boolean;
   onTimeUpdate?: (
     currentTime: number,
     duration: number,

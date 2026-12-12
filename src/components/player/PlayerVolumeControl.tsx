@@ -42,7 +42,7 @@ export function PlayerVolumeControl({
         aria-label="Âm lượng"
         aria-valuetext={isMuted ? "Đã tắt tiếng" : `${percent}%`}
         title={`Âm lượng ${percent}%`}
-        className={`${styles.slider} w-14 min-[360px]:w-20 sm:w-24`}
+        className={`${styles.slider} accent-violet-400 w-14 min-[360px]:w-20 sm:w-24`}
         style={{ "--volume-fill": `${percent}%` } as CSSProperties}
       />
     </div>

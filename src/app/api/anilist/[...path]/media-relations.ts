@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { AniListMediaForSeasons } from "@/types/anilist";
+import { FRANCHISE_RELATIONS } from "@/utils/franchise";
 import { orderFranchise } from "./franchise-order";
 import { queryAniList, RELATION_NODE_FIELDS } from "./graphql";
 
@@ -52,9 +53,8 @@ export async function getRelations(rootId: number) {
         if (
           node.type !== "ANIME" ||
           scheduled.has(node.id) ||
-          (relationType !== "PREQUEL" &&
-            relationType !== "SEQUEL" &&
-            relationType !== "PARENT")
+          !relationType ||
+          !FRANCHISE_RELATIONS.has(relationType)
         )
           continue;
         if (scheduled.size >= MAX_MEDIA) continue;

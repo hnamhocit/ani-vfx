@@ -10,10 +10,7 @@ export async function getFull(id: number) {
 }
 
 export async function getVideos(id: number) {
-  const media = (await fetchMediaById(id)) as {
-    trailer?: { id: string; site: string; thumbnail: string | null } | null;
-    title?: { romaji: string };
-  } | null;
+  const media = await fetchMediaById(id);
 
   if (!media) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -42,7 +39,7 @@ export async function getVideos(id: number) {
 }
 
 export async function getCharacters(id: number) {
-  const media = (await fetchMediaById(
+  const media = await fetchMediaById(
     id,
     `
     characters(sort: [ROLE, RELEVANCE, ID], perPage: 18) {
@@ -63,7 +60,7 @@ export async function getCharacters(id: number) {
       }
     }
     `,
-  )) as { characters?: unknown } | null;
+  );
 
   if (!media) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -73,7 +70,7 @@ export async function getCharacters(id: number) {
 }
 
 export async function getRecommendations(id: number) {
-  const media = (await fetchMediaById(
+  const media = await fetchMediaById(
     id,
     `
     recommendations(sort: [RATING_DESC], perPage: 15) {
@@ -85,7 +82,7 @@ export async function getRecommendations(id: number) {
       }
     }
     `,
-  )) as { recommendations?: unknown } | null;
+  );
 
   if (!media) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -94,4 +91,49 @@ export async function getRecommendations(id: number) {
   return NextResponse.json({
     data: media.recommendations ?? { nodes: [] },
   });
+}
+
+export async function getProductionStaff(id: number) {
+  const media = await fetchMediaById(
+    id,
+    `staff(sort: [RELEVANCE, ID], perPage: 25) {
+      edges { role node { id name { full native } image { large } siteUrl } }
+    }`,
+  );
+  if (!media) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ data: media.staff ?? { edges: [] } });
+}
+
+export async function getAnimeThemes(malId: number) {
+  try {
+    const response = await fetch(
+      `https://api.jikan.moe/v4/anime/${malId}/themes`,
+      {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 86_400 },
+        signal: AbortSignal.timeout(6_000),
+      },
+    );
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: "Anime theme data is unavailable" },
+        { status: 502 },
+      );
+    }
+    const payload = (await response.json()) as {
+      data?: { openings?: string[] | null; endings?: string[] | null } | null;
+    };
+    return NextResponse.json({
+      data: {
+        openings: payload.data?.openings ?? [],
+        endings: payload.data?.endings ?? [],
+      },
+      source: "Jikan",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Anime theme data is unavailable" },
+      { status: 502 },
+    );
+  }
 }

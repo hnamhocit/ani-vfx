@@ -33,10 +33,33 @@ interface PhimDetail {
   episodes: PhimServer[];
 }
 
-async function fetchPhimDetail(slug: string): Promise<PhimDetail | null> {
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => worker()),
+  );
+  return results;
+}
+
+async function fetchPhimDetail(
+  slug: string,
+  signal: AbortSignal,
+): Promise<PhimDetail | null> {
   try {
     const res = await fetch(`https://phimapi.com/phim/${slug}`, {
       next: { revalidate: 1800 },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -69,8 +92,7 @@ function resolveProviderEpisode(
   const titles = [detail.originName, detail.movieName];
   const index = numberedEpisodes(server.server_data, (entry) => entry.name);
   if (
-    split &&
-    split.year &&
+    split?.year &&
     detail.year === split.year &&
     split.totals.includes(detail.episodeTotal) &&
     matchesTitle(titles, split.titles)
@@ -116,7 +138,12 @@ export async function getPhimApiStreams(
   targetEp: number,
   meta: AnimeMeta,
   split: SplitRelease | null,
+  requestSignal?: AbortSignal,
 ): Promise<{ animeName: string; servers: StreamServer[] } | null> {
+  const deadline = AbortSignal.timeout(15_000);
+  const signal = requestSignal
+    ? AbortSignal.any([requestSignal, deadline])
+    : deadline;
   const searchedSlugs = new Set<string>();
   const matchedCandidates: Array<{
     score: number;
@@ -125,20 +152,26 @@ export async function getPhimApiStreams(
   }> = [];
 
   for (const title of candidates) {
+    if (signal.aborted) break;
     try {
       const searchUrl = `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(title)}&limit=10`;
-      const res = await fetch(searchUrl);
+      const res = await fetch(searchUrl, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
       if (!res.ok) continue;
 
-      const data = await res.json();
-      const items: Array<{ name: string; slug: string }> =
-        data.data?.items || [];
-
-      for (const item of items) {
-        if (searchedSlugs.has(item.slug)) continue;
+      const data: { data?: { items?: Array<{ name: string; slug: string }> } } =
+        await res.json();
+      const items = (data.data?.items ?? []).filter((item) => {
+        if (!item.slug || searchedSlugs.has(item.slug)) return false;
         searchedSlugs.add(item.slug);
+        return true;
+      });
+      const details = await mapWithConcurrency(items, 4, (item) =>
+        fetchPhimDetail(item.slug, signal),
+      );
 
-        const detail = await fetchPhimDetail(item.slug);
+      for (const detail of details) {
         if (!detail) continue;
 
         const servers: StreamServer[] = [];

@@ -10,13 +10,21 @@ export async function getConsumetStreams(
   title: string,
   targetEp: number,
   meta: AnimeMeta,
+  requestSignal?: AbortSignal,
 ): Promise<StreamServer[]> {
   if (!CONSUMET_API_URL) return [];
+  const deadline = AbortSignal.timeout(12_000);
+  const signal = requestSignal
+    ? AbortSignal.any([requestSignal, deadline])
+    : deadline;
 
   try {
     const searchRes = await fetch(
       `${CONSUMET_API_URL}/anime/gogoanime/${encodeURIComponent(title)}`,
-      { next: { revalidate: 1800 } },
+      {
+        next: { revalidate: 1800 },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      },
     );
     if (!searchRes.ok) return [];
 
@@ -33,6 +41,7 @@ export async function getConsumetStreams(
 
     const infoRes = await fetch(
       `${CONSUMET_API_URL}/anime/gogoanime/info/${firstAnime.id}`,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) },
     );
     if (!infoRes.ok) return [];
 
@@ -56,6 +65,7 @@ export async function getConsumetStreams(
 
     const watchRes = await fetch(
       `${CONSUMET_API_URL}/anime/gogoanime/watch/${epObj.id}`,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) },
     );
     if (!watchRes.ok) return [];
 

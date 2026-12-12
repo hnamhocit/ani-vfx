@@ -27,11 +27,11 @@ export interface AnimeInput extends AnimeReleaseInfo {
     romaji?: string | null;
     english?: string | null;
     native?: string | null;
-  };
+  } | null;
   coverImage?: {
     extraLarge?: string | null;
     large?: string | null;
-  };
+  } | null;
   averageScore?: number | null;
   format?: string | null;
   seasonYear?: number | null;
@@ -41,7 +41,13 @@ export interface AnimeInput extends AnimeReleaseInfo {
 const STORAGE_KEYS = {
   WATCHLIST: "anilist_watchlist_v1",
   HISTORY: "anilist_history_v1",
+  PERSONAL_REVIEWS: "anilist_personal_reviews_v1",
 };
+
+export interface PersonalAnimeReview {
+  rating: number | null;
+  note: string;
+}
 
 function toSavedItem(anime: AnimeInput | SavedAnimeItem): SavedAnimeItem {
   if ("timestamp" in anime && typeof anime.coverImage === "string") {
@@ -69,6 +75,10 @@ function persistStorage(key: string, value: unknown) {
   } catch {}
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 // One-time migration từ key cũ mal_* sang anilist_*
 function migrateOldKeys() {
   if (typeof window === "undefined") return;
@@ -80,9 +90,9 @@ function migrateOldKeys() {
     const raw = localStorage.getItem(oldKey);
     if (!raw) continue;
     try {
-      const parsed = JSON.parse(raw);
+      const parsed: unknown = JSON.parse(raw);
       const migrated = Array.isArray(parsed)
-        ? parsed.map((item: any) => ({
+        ? parsed.filter(isRecord).map((item) => ({
             ...item,
             id: item.id ?? item.mal_id,
             coverImage: item.coverImage ?? item.image_url ?? "",
@@ -98,6 +108,7 @@ function migrateOldKeys() {
 interface AnimeAppState {
   watchlist: SavedAnimeItem[];
   history: SavedAnimeItem[];
+  personalReviews: Record<number, PersonalAnimeReview>;
   isHydrated: boolean;
 
   trailerModal: TrailerModalState;
@@ -108,6 +119,7 @@ interface AnimeAppState {
   toggleBookmark: (anime: AnimeInput | SavedAnimeItem) => void;
   removeFromWatchlist: (id: number) => void;
   addToHistory: (anime: AnimeInput | SavedAnimeItem) => void;
+  setPersonalReview: (id: number, patch: Partial<PersonalAnimeReview>) => void;
   removeFromHistory: (id: number) => void;
   clearHistory: () => void;
   openTrailerModal: (
@@ -124,6 +136,7 @@ interface AnimeAppState {
 export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
   watchlist: [],
   history: [],
+  personalReviews: {},
   isHydrated: false,
   trailerModal: { isOpen: false, title: "", youtubeId: null, embedUrl: null },
   isSearchModalOpen: false,
@@ -137,6 +150,30 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
           localStorage.getItem(STORAGE_KEYS.WATCHLIST) || "[]",
         ),
         history: JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || "[]"),
+        personalReviews: Object.fromEntries(
+          Object.entries(
+            JSON.parse(
+              localStorage.getItem(STORAGE_KEYS.PERSONAL_REVIEWS) || "{}",
+            ) as Record<string, unknown>,
+          ).flatMap(([rawId, value]) => {
+            const id = Number(rawId);
+            if (!Number.isInteger(id) || id <= 0 || !isRecord(value)) return [];
+            const rating = value.rating;
+            const note = value.note;
+            return [
+              [
+                id,
+                {
+                  rating:
+                    typeof rating === "number" && rating >= 1 && rating <= 10
+                      ? Math.round(rating)
+                      : null,
+                  note: typeof note === "string" ? note.slice(0, 500) : "",
+                },
+              ],
+            ];
+          }),
+        ),
         isHydrated: true,
       });
     } catch {
@@ -173,6 +210,15 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
       ].slice(0, 30);
       persistStorage(STORAGE_KEYS.HISTORY, updated);
       return { history: updated };
+    }),
+
+  setPersonalReview: (id, patch) =>
+    set((state) => {
+      const current = state.personalReviews[id] ?? { rating: null, note: "" };
+      const next = { ...current, ...patch };
+      const personalReviews = { ...state.personalReviews, [id]: next };
+      persistStorage(STORAGE_KEYS.PERSONAL_REVIEWS, personalReviews);
+      return { personalReviews };
     }),
 
   removeFromHistory: (id) =>

@@ -3,23 +3,17 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useWatchStore } from "@/store/useWatchStore";
-
-interface WatchBreadcrumbAnime {
-  title?: {
-    english?: string | null;
-    romaji?: string | null;
-  };
-}
+import { useI18n } from "@/i18n/LocaleProvider";
 
 export function WatchBreadcrumb() {
+  const { t } = useI18n();
   const animeId = useWatchStore((s) => s.animeId);
-  const anime = useWatchStore((s) => s.anime) as WatchBreadcrumbAnime | null;
+  const anime = useWatchStore((s) => s.anime);
   const currentEpisode = useWatchStore((s) => s.currentEpisode);
 
   if (!anime || !animeId) return null;
 
-  const displayTitle =
-    anime.title?.english || anime.title?.romaji || "Unknown";
+  const displayTitle = anime.title?.english || anime.title?.romaji || "Unknown";
 
   return (
     <div className="border-b border-zinc-800/80 bg-[#0c0e17]/90 backdrop-blur-md sticky top-14 sm:top-16 z-30">
@@ -30,13 +24,13 @@ export function WatchBreadcrumb() {
             className="hover:text-purple-300 flex items-center gap-1 shrink-0 font-bold text-zinc-300 transition"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Thông tin phim</span>
+            <span>{t("Thông tin phim")}</span>
           </Link>
           <span className="shrink-0">/</span>
           <span className="truncate text-zinc-300">{displayTitle}</span>
           <span className="shrink-0">/</span>
           <span className="text-emerald-400 font-bold shrink-0">
-            Tập {currentEpisode}
+            {t("Tập")} {currentEpisode}
           </span>
         </div>
 
@@ -44,7 +38,7 @@ export function WatchBreadcrumb() {
           href={`/anime/${animeId}`}
           className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
         >
-          Chi tiết anime
+          {t("Chi tiết anime")}
         </Link>
       </div>
     </div>

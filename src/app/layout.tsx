@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
+import { GlobalMiniPlayer } from "@/components/player/GlobalMiniPlayer";
+import { ReleaseNotesDialog } from "@/components/ReleaseNotesDialog";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { SearchModal } from "@/components/SearchModal";
 import { TrailerModal } from "@/components/TrailerModal";
 import { AnimeAppProvider } from "@/context/AnimeAppContext";
+import { LocaleProvider } from "@/i18n/LocaleProvider";
 import { siteUrl } from "./site-url";
 
 const inter = Inter({
@@ -99,12 +103,18 @@ export default function RootLayout({
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body className="min-h-full flex flex-col bg-[#0b0c10] text-zinc-100 selection:bg-[#7950f2] selection:text-white font-sans text-base leading-relaxed">
-        <AnimeAppProvider>
-          {children}
-          <TrailerModal />
-          <SearchModal />
-          <ScrollToTop />
-        </AnimeAppProvider>
+        <LocaleProvider>
+          <AnimeAppProvider>
+            {children}
+            <Suspense fallback={null}>
+              <ReleaseNotesDialog />
+            </Suspense>
+            <TrailerModal />
+            <SearchModal />
+            <ScrollToTop />
+            <GlobalMiniPlayer />
+          </AnimeAppProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

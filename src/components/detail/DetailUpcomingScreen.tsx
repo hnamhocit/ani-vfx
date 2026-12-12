@@ -7,30 +7,18 @@ import { Navbar } from "@/components/Navbar";
 import { SeasonGrid } from "@/components/SeasonGrid";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { useDetailStore } from "@/store/useDetailStore";
+import { useI18n } from "@/i18n/LocaleProvider";
 import type { AnimeSeasonItem } from "@/types/anilist";
-
-interface DetailUpcomingAnime {
-  id: number;
-  title?: {
-    romaji?: string | null;
-    english?: string | null;
-    native?: string | null;
-  };
-  description?: string | null;
-  trailer?: {
-    id?: string | null;
-    site?: string | null;
-  } | null;
-}
 
 export function DetailUpcomingScreen({
   seasonList,
 }: {
   seasonList: AnimeSeasonItem[];
 }) {
+  const { t } = useI18n();
   const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
   const animeId = useDetailStore((s) => s.animeId);
-  const anime = useDetailStore((s) => s.anime) as DetailUpcomingAnime | null;
+  const anime = useDetailStore((s) => s.anime);
   if (!anime || !animeId) return null;
 
   const displayTitle = anime.title?.english || anime.title?.romaji || "Unknown";
@@ -51,7 +39,7 @@ export function DetailUpcomingScreen({
             className="hover:text-purple-300 transition-colors flex items-center gap-1 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Trang chủ</span>
+            <span>{t("Trang chủ")}</span>
           </Link>
           <span>/</span>
           <span className="text-zinc-200 font-medium truncate">
@@ -67,7 +55,7 @@ export function DetailUpcomingScreen({
           <div className="space-y-2.5 sm:space-y-3 max-w-2xl mx-auto">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full text-xs sm:text-sm font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
               <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>Season này chưa ra mắt • Sắp khởi chiếu</span>
+              <span>{t("Mùa này chưa ra mắt · Sắp khởi chiếu")}</span>
             </div>
             <h1 className="font-heading text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-normal leading-tight">
               {displayTitle}
@@ -79,8 +67,20 @@ export function DetailUpcomingScreen({
             )}
             <p className="text-xs sm:text-base text-zinc-400 leading-relaxed pt-1">
               {description ||
-                "Phần phim này hiện đang trong giai đoạn sản xuất hoặc chưa có lịch phát sóng chính thức từ nhà sản xuất."}
+                t(
+                  "Phần phim này hiện đang trong giai đoạn sản xuất hoặc chưa có lịch phát sóng chính thức từ nhà sản xuất.",
+                )}
             </p>
+            {description && (
+              <a
+                href={`https://anilist.co/anime/${animeId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-zinc-500 underline decoration-white/15 underline-offset-2 hover:text-zinc-300"
+              >
+                {t("Mô tả giữ nguyên ngôn ngữ gốc từ AniList")}
+              </a>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 pt-2">
@@ -91,7 +91,7 @@ export function DetailUpcomingScreen({
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:px-7 sm:py-3.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm sm:text-base shadow-xl shadow-purple-600/30 transition cursor-pointer"
               >
                 <Film className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span>Phát Trailer chính thức</span>
+                <span>{t("Phát Trailer chính thức")}</span>
               </button>
             )}
 
@@ -102,7 +102,8 @@ export function DetailUpcomingScreen({
               >
                 <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
                 <span className="truncate">
-                  Xem phần trước ({prevSeasons[prevSeasons.length - 1].title})
+                  {t("Xem phần trước")} (
+                  {prevSeasons[prevSeasons.length - 1].title})
                 </span>
               </Link>
             )}
@@ -111,7 +112,7 @@ export function DetailUpcomingScreen({
               href="/"
               className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:px-6 sm:py-3.5 rounded-xl sm:rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold text-sm sm:text-base transition"
             >
-              <span>Quay lại Khám phá</span>
+              <span>{t("Quay lại Khám phá")}</span>
             </Link>
           </div>
         </div>

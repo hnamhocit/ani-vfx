@@ -1,5 +1,13 @@
 import axios, { type AxiosError, type AxiosInstance } from "axios";
-import type { AniListMediaForSeasons } from "@/types/anilist";
+import type {
+  AniListAnimeThemes,
+  AniListCharacterCollection,
+  AniListMedia,
+  AniListMediaForSeasons,
+  AniListProductionStaffCollection,
+  AniListRecommendationCollection,
+} from "@/types/anilist";
+import type { AnimeEpisodeItem } from "@/utils/episodes";
 
 const anilistClient: AxiosInstance = axios.create({
   baseURL:
@@ -17,17 +25,29 @@ interface CacheEntry<T> {
 const cache = new Map<string, CacheEntry<unknown>>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
 const MIN_REQUEST_SPACING_MS = 60;
 let lastRequestTime = 0;
 
 interface QueueItem<T> {
   execute: () => Promise<T>;
-  resolve: (value: T | PromiseLike<T>) => void;
+  resolve: (value: T) => void;
   reject: (reason?: unknown) => void;
 }
 
 const queue: QueueItem<unknown>[] = [];
 let isQueueRunning = false;
+
+function pruneCache(now: number) {
+  for (const [key, entry] of cache) {
+    if (entry.expiresAt <= now) cache.delete(key);
+  }
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) return;
+    cache.delete(oldestKey);
+  }
+}
 
 async function processQueue() {
   if (isQueueRunning) return;
@@ -54,7 +74,7 @@ function enqueueRequest<T>(task: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     queue.push({
       execute: task as () => Promise<unknown>,
-      resolve: resolve as any,
+      resolve: (value) => resolve(value as T),
       reject,
     });
     processQueue();
@@ -78,8 +98,14 @@ async function requestWithRateLimit<T>(
   const mergedParams = { sfw: true, ...params };
   const cacheKey = getCacheKey(url, mergedParams);
 
+  const now = Date.now();
   const cached = cache.get(cacheKey);
-  if (cached && Date.now() < cached.expiresAt) return cached.data as T;
+  if (cached && now < cached.expiresAt) {
+    cache.delete(cacheKey);
+    cache.set(cacheKey, cached);
+    return cached.data as T;
+  }
+  if (cached) cache.delete(cacheKey);
 
   const existing = inFlightRequests.get(cacheKey);
   if (existing) return existing as Promise<T>;
@@ -93,6 +119,7 @@ async function requestWithRateLimit<T>(
           data: res.data,
           expiresAt: Date.now() + CACHE_TTL_MS,
         });
+        pruneCache(Date.now());
         return res.data;
       } catch (error) {
         const axErr = error as AxiosError;
@@ -128,11 +155,14 @@ export const anilistApi = {
     page?: number;
     limit?: number;
   }) {
-    return requestWithRateLimit<ApiResponse<unknown[]>>("/top/anime", params);
+    return requestWithRateLimit<ApiResponse<AniListMedia[]>>(
+      "/top/anime",
+      params,
+    );
   },
 
   getSeasonNow(page?: number) {
-    return requestWithRateLimit<ApiResponse<unknown[]>>("/seasons/now", {
+    return requestWithRateLimit<ApiResponse<AniListMedia[]>>("/seasons/now", {
       page,
     });
   },
@@ -146,27 +176,27 @@ export const anilistApi = {
     page?: number;
     limit?: number;
   }) {
-    return requestWithRateLimit<ApiResponse<unknown[]>>("/anime", params);
+    return requestWithRateLimit<ApiResponse<AniListMedia[]>>("/anime", params);
   },
 
   getAnimeFull(id: number) {
-    return requestWithRateLimit<ApiResponse<unknown>>(`/anime/${id}/full`);
+    return requestWithRateLimit<ApiResponse<AniListMedia>>(`/anime/${id}/full`);
   },
 
   getAnimeEpisodes(id: number) {
-    return requestWithRateLimit<ApiResponse<unknown[]>>(
+    return requestWithRateLimit<ApiResponse<AnimeEpisodeItem[]>>(
       `/anime/${id}/episodes`,
     );
   },
 
   getAnimeCharacters(id: number) {
-    return requestWithRateLimit<ApiResponse<unknown>>(
+    return requestWithRateLimit<ApiResponse<AniListCharacterCollection>>(
       `/anime/${id}/characters`,
     );
   },
 
   getAnimeRecommendations(id: number) {
-    return requestWithRateLimit<ApiResponse<unknown>>(
+    return requestWithRateLimit<ApiResponse<AniListRecommendationCollection>>(
       `/anime/${id}/recommendations`,
     );
   },
@@ -175,5 +205,40 @@ export const anilistApi = {
     return requestWithRateLimit<ApiResponse<AniListMediaForSeasons>>(
       `/anime/${id}/relations`,
     );
+  },
+
+  getAnimeProductionStaff(id: number) {
+    return requestWithRateLimit<ApiResponse<AniListProductionStaffCollection>>(
+      `/anime/${id}/staff-credits`,
+    );
+  },
+
+  getAnimeThemes(id: number) {
+    return requestWithRateLimit<ApiResponse<AniListAnimeThemes>>(
+      `/anime/${id}/themes`,
+    );
+  },
+
+  getAnimeTags() {
+    return requestWithRateLimit<
+      ApiResponse<Array<{ name: string; category?: string | null }>>
+    >("/tags/anime");
+  },
+
+  getAnimeGenres() {
+    return requestWithRateLimit<ApiResponse<string[]>>("/genres/anime");
+  },
+
+  exploreAnime(params: Record<string, string | number | string[] | undefined>) {
+    return requestWithRateLimit<
+      ApiResponse<AniListMedia[]> & {
+        pagination: {
+          currentPage: number;
+          hasNextPage: boolean;
+          lastPage: number;
+          total: number;
+        };
+      }
+    >("/explore", params);
   },
 };

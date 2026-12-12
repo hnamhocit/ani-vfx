@@ -5,15 +5,18 @@ import Link from "next/link";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useAnimeApp } from "@/context/AnimeAppContext";
+import type { AniListMedia } from "@/types/anilist";
+import { useI18n } from "@/i18n/LocaleProvider";
 
 interface AnimeCardProps {
-  anime: any;
+  anime: AniListMedia;
   priority?: boolean;
   className?: string;
 }
 
 export function AnimeCard({ anime, priority = false, className = "" }: AnimeCardProps) {
   const { isBookmarked, toggleBookmark, addToHistory } = useAnimeApp();
+  const { t } = useI18n();
   const bookmarked = isBookmarked(anime.id);
 
   const initialPoster = anime.coverImage?.extraLarge || anime.coverImage?.large || "";
@@ -121,7 +124,7 @@ export function AnimeCard({ anime, priority = false, className = "" }: AnimeCard
 
         <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-purple-500/20 text-xs sm:text-sm text-zinc-300 font-semibold h-7 shrink-0">
           <span className="truncate">
-            {episodes ? `${episodes} tập` : status === "RELEASING" ? "Đang chiếu" : "Chưa rõ"}
+            {episodes ? `${episodes} ${t("tập")}` : status === "RELEASING" ? t("Đang phát sóng") : t("Chưa rõ")}
           </span>
           <span className="text-purple-300 font-bold">{year || ""}</span>
         </div>
