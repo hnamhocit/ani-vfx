@@ -10,8 +10,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Footer } from "@/components/Footer";
-import { Navbar } from "@/components/Navbar";
 import { useI18n } from "@/i18n/LocaleProvider";
 import type {
   AnimeChartSort,
@@ -225,7 +223,6 @@ export function ChartsPageClient({
 
   return (
     <>
-      <Navbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8">
         <header className="mb-8 border-b border-white/10 pb-6 sm:mb-10">
           <div className="flex items-center gap-3 text-violet-300">
@@ -643,7 +640,6 @@ export function ChartsPageClient({
           </a>
         </p>
       </main>
-      <Footer />
     </>
   );
 }

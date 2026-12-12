@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ChartsPageClient } from "@/components/charts/ChartsPageClient";
+import { Footer } from "@/components/Footer";
+import { Navbar } from "@/components/Navbar";
 import { getAniListCharts } from "@/services/anilist-charts";
 import type {
   AnimeChartSort,
@@ -13,7 +16,23 @@ export const metadata: Metadata = {
     "Khám phá bảng xếp hạng anime, nhân vật, diễn viên lồng tiếng và studio từ AniList.",
 };
 
-export default async function ChartsPage({
+export default function ChartsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <>
+      <Navbar />
+      <Suspense fallback={<ChartsPageFallback />}>
+        <ChartsPageContent searchParams={searchParams} />
+      </Suspense>
+      <Footer />
+    </>
+  );
+}
+
+async function ChartsPageContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -98,5 +117,37 @@ export default async function ChartsPage({
         page,
       }}
     />
+  );
+}
+
+function ChartsPageFallback() {
+  return (
+    <main
+      aria-busy="true"
+      aria-label="Loading charts"
+      className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8"
+    >
+      <div className="mb-8 border-b border-white/10 pb-6 sm:mb-10">
+        <div className="h-4 w-24 animate-pulse rounded bg-white/[0.06]" />
+        <div className="mt-4 h-10 w-64 max-w-full animate-pulse rounded bg-white/[0.06]" />
+        <div className="mt-3 h-4 w-96 max-w-full animate-pulse rounded bg-white/[0.06]" />
+      </div>
+      <div className="mb-6 flex flex-wrap gap-3">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className="h-10 w-32 animate-pulse rounded-lg bg-white/[0.05]"
+          />
+        ))}
+      </div>
+      <div className="space-y-2 border-y border-white/10 py-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div
+            key={index}
+            className="h-[76px] animate-pulse rounded-lg bg-white/[0.035]"
+          />
+        ))}
+      </div>
+    </main>
   );
 }
