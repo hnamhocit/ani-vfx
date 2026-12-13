@@ -52,7 +52,6 @@ body {
       rgba(121, 80, 242, 0.04),
       transparent 40%
     );
-  background-attachment: fixed;
 }
 
 @media (min-width: 768px) {

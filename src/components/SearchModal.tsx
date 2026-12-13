@@ -4,6 +4,7 @@ import { Film, Flame, RefreshCw, Search, Star, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { anilistApi } from "@/services/anilist";
+import { startNavigationProgress } from "@/utils/navigation-progress";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import type { AniListMedia } from "@/types/anilist";
 import { useI18n } from "@/i18n/LocaleProvider";
@@ -107,6 +108,9 @@ export function SearchModal() {
 
   const handleSelectAnime = (animeId: number) => {
     closeSearchModal();
+    if (window.location.pathname !== `/anime/${animeId}`) {
+      startNavigationProgress();
+    }
     router.push(`/anime/${animeId}`);
   };
 

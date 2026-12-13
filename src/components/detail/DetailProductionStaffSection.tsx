@@ -15,16 +15,40 @@ const ROLE_LABELS: Record<string, string> = {
   "episode director": "Đạo diễn tập phim",
   "art director": "Giám đốc mỹ thuật",
   "cg director": "Đạo diễn CG",
+  "c.g. director": "Đạo diễn CG",
+  "computer graphics director": "Đạo diễn CG",
   "original creator": "Tác giả nguyên tác",
   "series composition": "Biên soạn nội dung",
+  "series director": "Đạo diễn series",
   screenplay: "Kịch bản",
   script: "Biên kịch",
+  "character designer": "Thiết kế nhân vật",
   "character design": "Thiết kế nhân vật",
+  "original character designer": "Thiết kế nhân vật gốc",
   "original character design": "Thiết kế nhân vật gốc",
   "chief animation director": "Tổng đạo diễn hoạt hình",
   "animation director": "Đạo diễn hoạt hình",
   "sound director": "Đạo diễn âm thanh",
 };
+const ROLE_LABEL_ENTRIES = Object.entries(ROLE_LABELS).sort(
+  ([left], [right]) => right.length - left.length,
+);
+
+function localizeRole(role: string, t: (text: string) => string) {
+  const normalizedRole = role
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.:,;]+$/, "")
+    .toLowerCase();
+  const label =
+    ROLE_LABELS[normalizedRole] ??
+    ROLE_LABEL_ENTRIES.find(([knownRole]) =>
+      normalizedRole.includes(knownRole),
+    )?.[1] ??
+    role.trim();
+
+  return t(label);
+}
 
 export function DetailProductionStaffSection() {
   const { t } = useI18n();
@@ -54,10 +78,8 @@ export function DetailProductionStaffSection() {
         </div>
         <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {credits.map(({ role, node }) => {
-            const name = node.name?.full || "Unknown";
-            const localizedRole = t(
-              ROLE_LABELS[role.trim().toLowerCase()] ?? role,
-            );
+            const name = node.name?.full || t("Chưa rõ");
+            const localizedRole = localizeRole(role, t);
             return (
               <li key={`${node.id}-${role}`} className="py-2.5">
                 <button

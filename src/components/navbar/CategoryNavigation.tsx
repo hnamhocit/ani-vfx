@@ -147,17 +147,17 @@ function DesktopDropdown({
             setOpen((value) => !value);
           suppressNextFocus.current = false;
         }}
-        className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
+        className={`group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm hover:shadow-violet-500/10 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
           active
             ? "bg-violet-400/10 text-violet-100"
             : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
         }`}
       >
-        <Icon className="size-4 text-violet-300" />
+        <Icon className="size-4 text-violet-300 transition-transform duration-200 group-hover:scale-110" />
         {label}
         <ChevronDown
           aria-hidden="true"
-          className={`size-3.5 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`size-3.5 text-zinc-500 transition-transform duration-200 group-hover:text-zinc-300 ${open ? "rotate-180" : ""}`}
         />
       </button>
       <nav
@@ -203,14 +203,14 @@ export function DesktopCategoryNav() {
             key={item.id}
             href={homeCategoryHref(item.id)}
             aria-current={isActive ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+            className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ease-out hover:translate-x-1 ${
               isActive
                 ? "bg-violet-400/10 text-violet-100"
                 : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"
             }`}
           >
             <Icon
-              className={`size-4 shrink-0 ${isActive ? item.activeColor : "text-zinc-500"}`}
+              className={`size-4 shrink-0 transition-transform duration-150 group-hover:scale-110 ${isActive ? item.activeColor : "text-zinc-500"}`}
             />
             {t(item.label)}
           </Link>
@@ -220,7 +220,7 @@ export function DesktopCategoryNav() {
         href="/explore"
         aria-current={pathname === "/explore" ? "page" : undefined}
         className={
-          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors " +
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ease-out hover:translate-x-1 " +
           (pathname === "/explore"
             ? "bg-violet-400/10 text-violet-100"
             : "text-zinc-300 hover:bg-white/[0.05] hover:text-white")
@@ -232,7 +232,7 @@ export function DesktopCategoryNav() {
       <Link
         href="/schedule"
         aria-current={pathname === "/schedule" ? "page" : undefined}
-        className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${pathname === "/schedule" ? "bg-violet-400/10 text-violet-100" : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"}`}
+        className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ease-out hover:translate-x-1 ${pathname === "/schedule" ? "bg-violet-400/10 text-violet-100" : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"}`}
       >
         <Clock3 className="size-4 shrink-0 text-sky-300" />
         {t("Lịch tuần")}
@@ -266,7 +266,7 @@ export function DesktopChartsNav() {
         <Link
           key={item.category}
           href={`/charts?category=${item.category}`}
-          className="block rounded-lg px-3 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/[0.05] hover:text-white"
+          className="block rounded-lg px-3 py-2.5 text-sm text-zinc-300 transition-all duration-150 ease-out hover:translate-x-1 hover:bg-white/[0.05] hover:text-white"
         >
           {t(item.label)}
         </Link>

@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { GlobalMiniPlayer } from "@/components/player/GlobalMiniPlayer";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import { ReleaseNotesDialog } from "@/components/ReleaseNotesDialog";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { SearchModal } from "@/components/SearchModal";
@@ -105,6 +106,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#0b0c10] text-zinc-100 selection:bg-[#7950f2] selection:text-white font-sans text-base leading-relaxed">
         <LocaleProvider>
           <AnimeAppProvider>
+            <Suspense fallback={null}>
+              <NavigationProgress />
+            </Suspense>
             {children}
             <Suspense fallback={null}>
               <ReleaseNotesDialog />

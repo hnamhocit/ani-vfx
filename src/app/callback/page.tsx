@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { startNavigationProgress } from "@/utils/navigation-progress";
 import { consumePostLoginPath, useUserStore } from "@/store/useUserStore";
 
 export default function CallbackPage() {
@@ -43,6 +44,7 @@ export default function CallbackPage() {
 
         // Return to the route where sign-in started after 1.2s.
         redirectTimer = setTimeout(() => {
+          startNavigationProgress();
           router.replace(consumePostLoginPath());
         }, 1200);
       })

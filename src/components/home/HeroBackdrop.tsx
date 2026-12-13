@@ -25,7 +25,7 @@ export function HeroBackdrop({
 
   return (
     <div
-      className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${isActive ? "opacity-100 z-0" : "opacity-0 -z-10 pointer-events-none"}`}
+      className={`absolute inset-0 transition-opacity duration-[450ms] ease-in-out ${isActive ? "opacity-100 z-0" : "opacity-0 pointer-events-none"}`}
     >
       <img
         src={source || undefined}

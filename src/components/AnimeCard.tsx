@@ -58,7 +58,7 @@ export function AnimeCard({ anime, priority = false, className = "" }: AnimeCard
     <Link
       href={`/anime/${anime.id}`}
       onClick={handleCardClick}
-      className={`group relative flex flex-col h-full rounded-2xl overflow-hidden bg-gradient-to-b from-[#151724] to-[#0e1018] border border-purple-500/25 ring-1 ring-white/10 hover:border-purple-400 hover:ring-2 hover:ring-purple-500/40 shadow-xl shadow-black/85 hover:shadow-2xl hover:shadow-purple-600/30 hover:-translate-y-2.5 transition-all duration-300 ease-out will-change-transform select-none cursor-pointer ${className}`}
+      className={`group relative flex flex-col h-full rounded-2xl overflow-hidden bg-gradient-to-b from-[#151724] to-[#0e1018] border border-purple-500/25 ring-1 ring-white/10 hover:border-purple-400 hover:ring-2 hover:ring-purple-500/40 shadow-xl shadow-black/85 hover:shadow-2xl hover:shadow-purple-600/30 hover:-translate-y-2.5 transition-all duration-200 ease-out select-none cursor-pointer ${className}`}
     >
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0a0b10] block shrink-0">
         {!imgFailed ? (
@@ -68,7 +68,7 @@ export function AnimeCard({ anime, priority = false, className = "" }: AnimeCard
             referrerPolicy="no-referrer"
             decoding="async"
             onError={handleImgError}
-            className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
+            className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-300 ease-out"
             loading={priority ? "eager" : "lazy"}
           />
         ) : (

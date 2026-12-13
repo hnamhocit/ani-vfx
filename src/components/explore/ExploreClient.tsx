@@ -2,12 +2,13 @@
 
 import { Filter, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimeCard, AnimeCardSkeleton } from "@/components/AnimeCard";
 import { CustomSelect } from "@/components/CustomSelect";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { anilistApi } from "@/services/anilist";
 import type { AniListMedia } from "@/types/anilist";
+import { startNavigationProgress } from "@/utils/navigation-progress";
 
 interface ExploreFilters {
   genres: string[];
@@ -58,6 +59,9 @@ export function ExploreClient() {
   const [genres, setGenres] = useState<string[]>([]);
   const [tags, setTags] = useState<ExploreTag[]>([]);
   const [tagSearch, setTagSearch] = useState("");
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  const [activeTagIndex, setActiveTagIndex] = useState(0);
+  const tagPickerRef = useRef<HTMLDivElement>(null);
   const [results, setResults] = useState<AniListMedia[]>([]);
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -77,6 +81,16 @@ export function ExploreClient() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const closeTagMenu = (event: PointerEvent) => {
+      if (!tagPickerRef.current?.contains(event.target as Node)) {
+        setTagMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeTagMenu);
+    return () => document.removeEventListener("pointerdown", closeTagMenu);
   }, []);
 
   useEffect(() => {
@@ -117,6 +131,16 @@ export function ExploreClient() {
 
   const tagNames = useMemo(() => new Set(tags.map((tag) => tag.name)), [tags]);
   const featuredTags = FEATURED_TAGS.filter((tag) => tagNames.has(tag));
+  const tagSuggestions = useMemo(() => {
+    const query = tagSearch.trim().toLowerCase();
+    return tags
+      .filter(
+        (tag) =>
+          !filters.tags.includes(tag.name) &&
+          (!query || tag.name.toLowerCase().includes(query)),
+      )
+      .slice(0, 8);
+  }, [filters.tags, tagSearch, tags]);
 
   function updateFilters(patch: Partial<ExploreFilters>) {
     const next = { ...filters, ...patch };
@@ -138,7 +162,11 @@ export function ExploreClient() {
     if (next.status) params.set("status", next.status);
     if (next.sort !== "POPULARITY_DESC") params.set("sort", next.sort);
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
+    const nextUrl = query ? `${pathname}?${query}` : pathname;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      startNavigationProgress();
+    }
+    router.replace(nextUrl, {
       scroll: false,
     });
   }
@@ -160,12 +188,22 @@ export function ExploreClient() {
   }
 
   function addTagSearch() {
-    const match = tags.find(
-      (tag) => tag.name.toLowerCase() === tagSearch.trim().toLowerCase(),
-    );
+    const query = tagSearch.trim().toLowerCase();
+    if (!query) return;
+    const match =
+      tags.find((tag) => tag.name.toLowerCase() === query) ??
+      (tagSuggestions.length === 1 ? tagSuggestions[0] : undefined);
     if (!match) return;
     if (!filters.tags.includes(match.name)) toggleTag(match.name);
     setTagSearch("");
+    setTagMenuOpen(false);
+  }
+
+  function selectTag(tag: string) {
+    toggleTag(tag);
+    setTagSearch("");
+    setTagMenuOpen(false);
+    setActiveTagIndex(0);
   }
 
   const years = useMemo(
@@ -353,27 +391,95 @@ export function ExploreClient() {
               {t("Chủ đề")}
             </p>
             <div className="flex gap-2">
-              <input
-                list="explore-tag-options"
-                value={tagSearch}
-                onChange={(event) => setTagSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addTagSearch();
+              <div ref={tagPickerRef} className="relative min-w-0 flex-1">
+                <input
+                  value={tagSearch}
+                  onFocus={() => {
+                    setTagMenuOpen(true);
+                    setActiveTagIndex(0);
+                  }}
+                  onChange={(event) => {
+                    setTagSearch(event.target.value);
+                    setTagMenuOpen(true);
+                    setActiveTagIndex(0);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      const exactMatch = tags.find(
+                        (tag) =>
+                          tag.name.toLowerCase() ===
+                          tagSearch.trim().toLowerCase(),
+                      );
+                      const match =
+                        exactMatch ?? tagSuggestions[activeTagIndex];
+                      if (match) selectTag(match.name);
+                      else addTagSearch();
+                    } else if (
+                      event.key === "ArrowDown" &&
+                      tagMenuOpen &&
+                      tagSuggestions.length > 0
+                    ) {
+                      event.preventDefault();
+                      setActiveTagIndex((index) =>
+                        Math.min(index + 1, tagSuggestions.length - 1),
+                      );
+                    } else if (
+                      event.key === "ArrowUp" &&
+                      tagMenuOpen &&
+                      tagSuggestions.length > 0
+                    ) {
+                      event.preventDefault();
+                      setActiveTagIndex((index) => Math.max(index - 1, 0));
+                    } else if (event.key === "Escape") {
+                      setTagMenuOpen(false);
+                    }
+                  }}
+                  placeholder={t("Tìm hoặc thêm chủ đề")}
+                  aria-label={t("Thêm chủ đề")}
+                  aria-autocomplete="list"
+                  aria-expanded={tagMenuOpen && tagSuggestions.length > 0}
+                  aria-controls={
+                    tagMenuOpen && tagSuggestions.length > 0
+                      ? "explore-tag-options"
+                      : undefined
                   }
-                }}
-                placeholder={t("Tìm hoặc thêm chủ đề")}
-                aria-label={t("Thêm chủ đề")}
-                className="min-w-0 flex-1 border border-white/10 bg-[#141620] px-3 py-2.5 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-violet-400/70"
-              />
-              <datalist id="explore-tag-options">
-                {tags
-                  .filter((tag) => !filters.tags.includes(tag.name))
-                  .map((tag) => (
-                    <option key={tag.name} value={tag.name} />
-                  ))}
-              </datalist>
+                  aria-activedescendant={
+                    tagMenuOpen && tagSuggestions[activeTagIndex]
+                      ? `explore-tag-option-${activeTagIndex}`
+                      : undefined
+                  }
+                  role="combobox"
+                  autoComplete="off"
+                  className="w-full min-w-0 border border-white/10 bg-[#141620] px-3 py-2.5 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-violet-400/70"
+                />
+                {tagMenuOpen && tagSuggestions.length > 0 && (
+                  <div
+                    id="explore-tag-options"
+                    role="listbox"
+                    className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-[#141620] p-1 shadow-xl shadow-black/50"
+                  >
+                    {tagSuggestions.map((tag, index) => (
+                      <div
+                        key={tag.name}
+                        id={`explore-tag-option-${index}`}
+                        role="option"
+                        aria-selected={index === activeTagIndex}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => selectTag(tag.name)}
+                        className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${index === activeTagIndex ? "bg-white/[0.07] text-white" : "text-zinc-200 hover:bg-white/[0.07] hover:text-white"}`}
+                      >
+                        <span className="truncate">{tag.name}</span>
+                        {tag.category && (
+                          <span className="shrink-0 text-[10px] text-zinc-500">
+                            {tag.category}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={addTagSearch}

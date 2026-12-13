@@ -446,7 +446,7 @@ export function ChartsPageClient({
                     <div className="h-[68px] w-[48px] bg-white/5 sm:h-[76px] sm:w-[54px]" />
                   )}
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-zinc-100 group-hover:text-violet-200 sm:text-base">
+                    <span className="block truncate text-sm font-semibold text-zinc-100 transition-colors duration-150 group-hover:text-violet-200 sm:text-base">
                       {item.title?.english || item.title?.romaji}
                     </span>
                     <span className="mt-1 block truncate text-xs text-zinc-500">
@@ -506,7 +506,7 @@ export function ChartsPageClient({
                     href={`https://anilist.co/${category === "characters" ? "character" : "staff"}/${person.id}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="group grid min-h-[76px] grid-cols-[36px_52px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] px-1 py-3 hover:bg-white/[0.035] sm:grid-cols-[44px_60px_minmax(0,1fr)_140px] sm:gap-4 sm:px-3"
+                    className="group grid min-h-[76px] grid-cols-[36px_52px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] px-1 py-3 transition-colors duration-200 hover:bg-white/[0.035] sm:grid-cols-[44px_60px_minmax(0,1fr)_140px] sm:gap-4 sm:px-3"
                   >
                     <Rank rank={(page - 1) * pageSize + index + 1} />
                     {person.image?.large ? (
@@ -521,7 +521,7 @@ export function ChartsPageClient({
                       <div className="size-12 rounded-full bg-white/5 sm:size-14" />
                     )}
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-zinc-100 group-hover:text-violet-200 sm:text-base">
+                      <span className="block truncate text-sm font-semibold text-zinc-100 transition-colors duration-150 group-hover:text-violet-200 sm:text-base">
                         {person.name?.full}
                       </span>
                       <span className="mt-1 block truncate text-xs text-zinc-500">
@@ -554,11 +554,11 @@ export function ChartsPageClient({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className={`group grid min-h-[82px] grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] px-1 py-3 hover:bg-white/[0.035] sm:grid-cols-[44px_minmax(0,1fr)_140px] sm:gap-4 sm:px-3 ${data.highlightStudio?.id === studio.id ? "bg-violet-200/[0.06]" : ""}`}
+                    className={`group grid min-h-[82px] grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[0.07] px-1 py-3 transition-colors duration-200 hover:bg-white/[0.035] sm:grid-cols-[44px_minmax(0,1fr)_140px] sm:gap-4 sm:px-3 ${data.highlightStudio?.id === studio.id ? "bg-violet-200/[0.06]" : ""}`}
                   >
                     <Rank rank={(page - 1) * pageSize + index + 1} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-zinc-100 group-hover:text-violet-200 sm:text-base">
+                      <span className="block truncate text-sm font-semibold text-zinc-100 transition-colors duration-150 group-hover:text-violet-200 sm:text-base">
                         {studio.name}
                       </span>
                       <span className="mt-1 block truncate text-xs text-zinc-500">

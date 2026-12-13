@@ -13,6 +13,7 @@ import {
   Tv,
 } from "lucide-react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAnimeApp } from "@/context/AnimeAppContext";
 import type { AniListMedia } from "@/types/anilist";
@@ -48,18 +49,25 @@ export function HeroSection({
 
   const totalSlides = uniqueFeatured.length;
   const activeIndex = currentIndex < totalSlides ? currentIndex : 0;
+  const [slideDirection, setSlideDirection] = useState(1);
 
   const handleNext = useCallback(() => {
     if (totalSlides <= 1) return;
+    setSlideDirection(1);
     setCurrentIndex((prev) => (prev + 1) % totalSlides);
   }, [totalSlides]);
 
   const handlePrev = useCallback(() => {
     if (totalSlides <= 1) return;
+    setSlideDirection(-1);
     setCurrentIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
   }, [totalSlides]);
 
-  const goToSlide = (idx: number) => setCurrentIndex(idx);
+  const goToSlide = (idx: number) => {
+    if (idx === activeIndex) return;
+    setSlideDirection(idx > activeIndex ? 1 : -1);
+    setCurrentIndex(idx);
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -75,16 +83,16 @@ export function HeroSection({
 
   useEffect(() => {
     if (isLoading || totalSlides <= 1 || isPaused) return;
-    const timer = setTimeout(
-      () => setCurrentIndex((activeIndex + 1) % totalSlides),
-      SLIDE_DURATION_MS,
-    );
+    const timer = setTimeout(() => {
+      setSlideDirection(1);
+      setCurrentIndex((activeIndex + 1) % totalSlides);
+    }, SLIDE_DURATION_MS);
     return () => clearTimeout(timer);
   }, [isLoading, totalSlides, isPaused, activeIndex]);
 
   if (isLoading) {
     return (
-      <div className="relative w-full h-[480px] sm:h-[520px] md:h-[560px] lg:h-[600px] bg-[#1a1d2e] animate-pulse overflow-hidden rounded-2xl border border-purple-500/20 shadow-2xl">
+      <div className="relative w-full h-[480px] sm:h-[520px] md:h-[560px] lg:h-[600px] bg-[#1a1d2e] animate-pulse overflow-hidden rounded-2xl shadow-2xl">
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#1a1d2e]/70 to-transparent" />
         <div className="absolute bottom-6 left-4 right-4 sm:left-8 md:left-12 max-w-2xl space-y-3">
           <div className="h-5 w-28 bg-[#242940] rounded-full" />
@@ -125,7 +133,7 @@ export function HeroSection({
 
   return (
     <div
-      className="relative w-full min-h-[490px] sm:h-[530px] md:h-[580px] lg:h-[620px] rounded-2xl overflow-hidden border border-purple-500/25 shadow-2xl bg-[#0e1017] group select-none flex flex-col justify-end"
+      className="relative w-full min-h-[490px] sm:h-[530px] md:h-[580px] lg:h-[620px] rounded-2xl overflow-hidden shadow-2xl bg-[#0e1017] group select-none flex flex-col justify-end"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -140,7 +148,13 @@ export function HeroSection({
       ))}
 
       <div className="relative w-full px-4 pt-36 pb-4 sm:px-8 sm:pb-8 md:px-10 md:pb-12 lg:px-12 z-10">
-        <div className="max-w-2xl xl:max-w-3xl space-y-2.5 sm:space-y-3.5">
+        <motion.div
+          key={currentAnime.id}
+          initial={{ opacity: 0, x: slideDirection * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.24, ease: "easeOut" }}
+          className="max-w-2xl xl:max-w-3xl space-y-2.5 sm:space-y-3.5"
+        >
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#7950f2]/35 text-purple-200 border border-purple-500/50 text-[11px] sm:text-xs font-semibold backdrop-blur-md shadow-sm">
               <Sparkles className="w-3 h-3 text-[#b197fc]" />
@@ -228,7 +242,7 @@ export function HeroSection({
               )}
             </button>
           </div>
-        </div>
+        </motion.div>
 
         {totalSlides > 1 && (
           <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between md:mt-0 md:pt-0 md:border-none md:absolute md:bottom-10 md:right-10 z-20 md:gap-2">

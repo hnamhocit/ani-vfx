@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Bookmark,
-  CheckCircle2,
-  History,
-  Play,
-  Star,
-  Trash2,
-} from "lucide-react";
+import { Bookmark, History, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
@@ -43,9 +36,13 @@ function LibraryContent() {
 
   const watchlist = useAnimeAppStore((s) => s.watchlist);
   const history = useAnimeAppStore((s) => s.history);
-  const removeFromWatchlist = useAnimeAppStore((s) => s.removeFromWatchlist);
+  const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
   const removeFromHistory = useAnimeAppStore((s) => s.removeFromHistory);
   const clearHistory = useAnimeAppStore((s) => s.clearHistory);
+  const savedIds = useMemo(
+    () => new Set(watchlist.map((item) => item.id)),
+    [watchlist],
+  );
 
   const watchProgress = useUserStore((s) => s.watchProgress);
   const progressByAnime = useMemo(
@@ -57,7 +54,7 @@ function LibraryContent() {
   const historyById = new Map(history.map((item) => [item.id, item]));
 
   return (
-    <main className="flex-1 max-w-7xl 2xl:max-w-[1540px] w-full mx-auto px-4 sm:px-6 md:px-8 py-8 space-y-6">
+    <main className="flex-1 max-w-7xl 2xl:max-w-[1540px] w-full mx-auto px-4 sm:px-6 md:px-8 py-8 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-black text-white">
@@ -113,26 +110,26 @@ function LibraryContent() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-1 sm:grid-cols-2">
         <Link
           href="/library/wrapped"
-          className="rounded-2xl border border-violet-400/20 bg-violet-500/[0.07] p-4 hover:bg-violet-500/[0.12]"
+          className="rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-white/[0.04]"
         >
           <span className="block text-sm font-semibold text-white">
             {t("Anime Wrapped")}
           </span>
-          <span className="mt-1 block text-xs text-zinc-400">
+          <span className="mt-1 block text-xs text-zinc-500">
             {t("Xem thời gian, thể loại và anime bạn xem nhiều nhất.")}
           </span>
         </Link>
         <Link
           href="/schedule"
-          className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 hover:bg-white/[0.05]"
+          className="rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-white/[0.04]"
         >
           <span className="block text-sm font-semibold text-white">
             {t("Lịch phát sóng tuần")}
           </span>
-          <span className="mt-1 block text-xs text-zinc-400">
+          <span className="mt-1 block text-xs text-zinc-500">
             {t("Theo dõi tập mới trong 7 ngày tới.")}
           </span>
         </Link>
@@ -141,7 +138,7 @@ function LibraryContent() {
       <AniListSyncCard />
 
       {items.length === 0 ? (
-        <div className="py-20 text-center rounded-3xl bg-[#111320] border border-purple-500/20 space-y-3">
+        <div className="py-20 text-center rounded-2xl bg-white/[0.02] space-y-3">
           <p className="text-base sm:text-lg font-bold text-zinc-300">
             {activeTab === "watchlist"
               ? t("Bạn chưa lưu bộ anime nào.")
@@ -155,7 +152,7 @@ function LibraryContent() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 2xl:grid-cols-5">
           {items.map((item) => {
             const displayTitle = item.titleEnglish || item.title;
             const animeProgress = progressByAnime.get(item.id);
@@ -171,81 +168,84 @@ function LibraryContent() {
               latest,
               releaseInfo.releasedEpisodes ?? item.releasedEpisodes,
             );
+            const isSaved = savedIds.has(item.id);
 
             return (
-              <div
-                key={item.id}
-                className="flex gap-4 p-3.5 rounded-2xl bg-[#111320] border border-purple-500/20 hover:border-purple-400/50 transition shadow-lg"
-              >
+              <div key={item.id} className="group relative min-w-0">
                 <Link
-                  href={`/anime/${item.id}`}
-                  className="relative w-24 sm:w-28 aspect-[3/4] rounded-xl overflow-hidden shrink-0 bg-zinc-900"
+                  href={action.href}
+                  aria-label={`${translateWatchActionLabel(action.label, t)}: ${displayTitle}`}
+                  className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-zinc-900"
                 >
                   <img
                     src={item.coverImage}
                     alt={displayTitle}
-                    className="w-full h-full object-cover"
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                   />
-                  {item.score && (
-                    <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber-400 text-black font-black text-[10px] flex items-center gap-0.5">
-                      <Star className="w-2.5 h-2.5 fill-black" />
-                      {item.score}
-                    </span>
-                  )}
                 </Link>
 
-                <div className="flex-1 min-w-0 flex flex-col justify-between">
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <Link
-                        href={`/anime/${item.id}`}
-                        className="font-heading font-bold text-sm sm:text-base text-white hover:text-purple-300 line-clamp-2 leading-snug"
-                      >
-                        {displayTitle}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          activeTab === "watchlist"
-                            ? removeFromWatchlist(item.id)
-                            : removeFromHistory(item.id)
-                        }
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-950/40 transition shrink-0 cursor-pointer"
-                        title={t("Xóa khỏi danh sách")}
-                        aria-label={t("Xóa khỏi danh sách")}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                <button
+                  type="button"
+                  onClick={() => toggleBookmark(item)}
+                  aria-label={isSaved ? t("Bỏ lưu") : t("Lưu anime")}
+                  aria-pressed={isSaved}
+                  title={isSaved ? t("Bỏ lưu") : t("Lưu anime")}
+                  className={`absolute right-1.5 top-1.5 z-10 inline-flex size-8 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
+                    isSaved
+                      ? "bg-violet-600 text-white"
+                      : "bg-black/55 text-white/80 hover:bg-black/75 hover:text-white"
+                  }`}
+                >
+                  <Bookmark
+                    className={`size-4 ${isSaved ? "fill-current" : ""}`}
+                  />
+                </button>
 
-                    {latest && (
-                      <p className="text-xs text-emerald-300 font-semibold">
-                        {formatRelativeDay(latest.progress.updatedAt, locale)} •{" "}
-                        {t("Tập")} {latest.episode} (
-                        {formatTime(latest.progress.currentTime)})
-                      </p>
-                    )}
-
-                    {watchedEps.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="truncate">
-                          {t("Đã xem")} {watchedEps.length} {t("tập")} (
-                          {t("Tập")} {watchedEps.slice(-5).join(", ")})
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2.5 flex items-center gap-2">
+                <div className="mt-2 flex min-w-0 items-start gap-1.5">
+                  <div className="min-w-0 flex-1">
                     <Link
                       href={action.href}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#6741d9] hover:to-[#845ef7] text-white font-bold text-xs transition"
+                      className="block truncate text-sm font-semibold leading-5 text-zinc-100 transition-colors duration-150 group-hover:text-violet-200"
+                      title={displayTitle}
                     >
-                      <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{translateWatchActionLabel(action.label, t)}</span>
+                      {displayTitle}
                     </Link>
+                    <p
+                      className={`mt-1 truncate text-[11px] ${latest ? "text-emerald-300" : "text-zinc-500"}`}
+                    >
+                      {latest ? (
+                        <>
+                          {formatRelativeDay(latest.progress.updatedAt, locale)}
+                          {" · "}
+                          {t("Tập")} {latest.episode} (
+                          {formatTime(latest.progress.currentTime)})
+                        </>
+                      ) : watchedEps.length > 0 ? (
+                        <>
+                          {t("Đã xem")} {watchedEps.length} {t("tập")}
+                        </>
+                      ) : item.score ? (
+                        <span className="inline-flex items-center gap-1 text-amber-300">
+                          <Star className="size-3 fill-current" />{" "}
+                          {item.score.toFixed(1)}
+                        </span>
+                      ) : (
+                        <>{item.year ?? item.format ?? t("Chưa rõ")}</>
+                      )}
+                    </p>
                   </div>
+                  {activeTab === "history" && (
+                    <button
+                      type="button"
+                      onClick={() => removeFromHistory(item.id)}
+                      className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-rose-950/40 hover:text-rose-300"
+                      title={t("Xóa khỏi lịch sử")}
+                      aria-label={t("Xóa khỏi lịch sử")}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

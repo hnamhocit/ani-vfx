@@ -57,115 +57,114 @@ export function AniListSyncCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-[#11131c] p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-white">{t("Đồng bộ AniList")}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-            {t("Cập nhật tiến độ AniList khi bạn xem xong một tập.")}
-          </p>
-        </div>
-        {status?.unavailable ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void refresh()}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} />
-            {t("Thử kiểm tra lại")}
-          </button>
-        ) : status?.connected ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void disconnect()}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
-          >
-            <LogOut className="size-4" />
-            {t("Ngắt kết nối")}
-          </button>
-        ) : status?.configured === false ? (
-          <button
-            type="button"
-            disabled
-            className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-500"
-          >
-            <Link2 className="size-4" />
-            {t("Chưa cấu hình AniList")}
-          </button>
-        ) : (
-          <a
-            href="/api/auth/anilist/start"
-            className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-500"
-          >
-            <Link2 className="size-4" />
-            {t("Kết nối AniList")}
-          </a>
-        )}
-      </div>
-
-      {status?.connected && status.user && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl bg-white/[0.035] p-3">
-          {status.user.avatar?.medium && (
+    <div className="space-y-2">
+      <section className="flex flex-col gap-3 border-y border-white/[0.07] py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          {status?.connected && status.user?.avatar?.medium ? (
             <img
               src={status.user.avatar.medium}
               alt=""
-              className="size-9 rounded-full object-cover"
+              className="size-9 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.04] text-zinc-400">
+              <Link2 className="size-4" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h2 className="text-sm font-semibold text-white">
+                {t("Đồng bộ AniList")}
+              </h2>
+              {status?.connected && status.user && (
+                <span className="inline-flex min-w-0 items-center gap-1 text-xs text-zinc-400">
+                  <Check className="size-3 text-emerald-400" />
+                  <span className="truncate">{status.user.name}</span>
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              {t("Cập nhật tiến độ AniList khi bạn xem xong một tập.")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {status?.connected && (
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.04]">
+              <input
+                type="checkbox"
+                checked={syncToAniList}
+                onChange={(event) => setSyncToAniList(event.target.checked)}
+                className="size-3.5 accent-violet-500"
+              />
+              {t("Tự đồng bộ tiến độ")}
+            </label>
+          )}
+          {status?.unavailable ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void refresh()}
+              className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
+              {t("Thử kiểm tra lại")}
+            </button>
+          ) : status?.connected ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void disconnect()}
+              className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+            >
+              <LogOut className="size-3.5" />
+              {t("Ngắt kết nối")}
+            </button>
+          ) : status?.configured === false ? (
+            <button
+              type="button"
+              disabled
+              className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-500"
+            >
+              <Link2 className="size-3.5" />
+              {t("Chưa cấu hình AniList")}
+            </button>
+          ) : (
+            <a
+              href="/api/auth/anilist/start"
+              className="inline-flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.1]"
+            >
+              <Link2 className="size-3.5" />
+              {t("Kết nối AniList")}
+            </a>
+          )}
+          {busy && !status?.unavailable && (
+            <RefreshCw
+              aria-label={t("Đang cập nhật...")}
+              className="size-3.5 animate-spin text-zinc-500"
             />
           )}
-          <p className="min-w-0 flex-1 truncate text-sm text-zinc-200">
-            {t("Đã kết nối với")}{" "}
-            <span className="font-semibold">{status.user.name}</span>
-          </p>
-          <Check className="size-4 text-emerald-400" />
         </div>
-      )}
+      </section>
 
       {status?.configured === false && (
-        <p className="mt-3 text-xs text-amber-300">
+        <p className="px-3 text-xs text-amber-300">
           {t(
             "Quản trị viên cần cấu hình ANILIST_CLIENT_ID và ANILIST_CLIENT_SECRET.",
           )}
         </p>
       )}
       {status?.expired && (
-        <p className="mt-3 text-xs text-amber-300">
+        <p className="px-3 text-xs text-amber-300">
           {t("Phiên AniList đã hết hạn. Hãy kết nối lại để tiếp tục đồng bộ.")}
         </p>
       )}
       {status?.unavailable && (
-        <p className="mt-3 text-xs text-amber-300">
+        <p className="px-3 text-xs text-amber-300">
           {t("Không thể kiểm tra kết nối AniList ngay lúc này.")}
         </p>
       )}
-
-      {status?.connected && (
-        <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-white/[0.07] pt-4 text-sm text-zinc-300">
-          <input
-            type="checkbox"
-            checked={syncToAniList}
-            onChange={(event) => setSyncToAniList(event.target.checked)}
-            className="mt-0.5 size-4 accent-violet-500"
-          />
-          <span>
-            <span className="block font-medium text-white">
-              {t("Tự đồng bộ tiến độ")}
-            </span>
-            <span className="mt-1 block text-xs text-zinc-500">
-              {t(
-                "Chỉ gửi tập đã xem xong; tiến độ AniList hiện có sẽ không bị giảm.",
-              )}
-            </span>
-          </span>
-        </label>
-      )}
-      {busy && (
-        <RefreshCw
-          aria-label={t("Đang cập nhật...")}
-          className="mt-3 size-3.5 animate-spin text-zinc-500"
-        />
-      )}
-    </section>
+    </div>
   );
 }

@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 interface PersonAvatarProps {
   name: string;
   src?: string | null;
@@ -9,6 +13,7 @@ export function PersonAvatar({
   src,
   className = "size-12 sm:size-14",
 }: PersonAvatarProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const initials =
     name
       .trim()
@@ -18,14 +23,15 @@ export function PersonAvatar({
       .join("")
       .toLocaleUpperCase() || "?";
 
-  if (src) {
+  if (src && failedSrc !== src) {
     return (
       <img
         src={src}
         alt=""
         loading="lazy"
         decoding="async"
-        className={`shrink-0 object-cover ${className}`}
+        onError={() => setFailedSrc(src)}
+        className={`shrink-0 rounded-full object-cover ${className}`}
       />
     );
   }
@@ -33,7 +39,7 @@ export function PersonAvatar({
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center bg-white/[0.045] font-semibold text-zinc-500 ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-white/[0.045] font-semibold text-zinc-500 ${className}`}
     >
       {initials}
     </span>

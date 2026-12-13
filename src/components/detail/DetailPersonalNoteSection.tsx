@@ -44,12 +44,12 @@ export function DetailPersonalNoteSection() {
           {t("Ghi chú này chỉ lưu trên thiết bị hiện tại")}
         </p>
       </div>
-      <div className="grid gap-5 md:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)] md:gap-8">
+      <div className="grid gap-5 md:grid-cols-[minmax(17rem,0.9fr)_minmax(0,1.1fr)] md:gap-8 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,1.35fr)]">
         <div>
           <p className="mb-2 text-xs font-semibold text-zinc-400">
             {t("Điểm của bạn (1–10)")}
           </p>
-          <div className="grid grid-cols-10 gap-1 sm:max-w-[28rem] sm:gap-1.5">
+          <div className="grid w-full max-w-[30rem] grid-cols-10 gap-1 sm:gap-1.5">
             {Array.from({ length: 10 }, (_, index) => index + 1).map(
               (rating) => {
                 const selected = review?.rating === rating;
@@ -98,7 +98,7 @@ export function DetailPersonalNoteSection() {
                 setPersonalReview(anime.id, { note });
             }}
             placeholder={t("Viết vài dòng để nhớ cảm nhận của bạn...")}
-            className="min-h-24 w-full resize-y border border-white/10 bg-white/[0.025] px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none disabled:opacity-50"
+            className="min-h-32 w-full resize-y border border-white/10 bg-white/[0.035] px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-violet-400/60 focus:outline-none disabled:opacity-50"
           />
           <span className="mt-1 block text-right text-[11px] text-zinc-600">
             {note.length}/500

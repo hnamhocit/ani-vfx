@@ -135,7 +135,7 @@ function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
           <DetailEpisodesSection />
           <DetailThemesSection />
           <DetailCharactersSection />
-          <div className="space-y-6 sm:space-y-8">
+          <div className="space-y-10 sm:space-y-12">
             <DetailProductionStaffSection />
             <DetailMetadataSection />
           </div>

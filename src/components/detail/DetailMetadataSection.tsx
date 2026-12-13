@@ -150,7 +150,7 @@ export function DetailMetadataSection() {
           <span>{t("Chỉ số AniList")}</span>
         </h3>
 
-        <div className="space-y-1 text-xs sm:text-sm">
+        <div className="divide-y divide-white/[0.06] text-xs sm:text-sm">
           <div className="flex items-center justify-between gap-4 py-1.5">
             <span className="text-zinc-400">{t("Điểm trung bình:")}</span>
             <span className="flex items-center gap-1.5 text-base font-bold text-amber-400 sm:text-xl">
