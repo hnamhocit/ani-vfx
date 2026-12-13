@@ -58,7 +58,7 @@ export function SeasonGrid({
   );
 
   return (
-    <section className="space-y-3 select-none">
+    <section className="space-y-4 select-none sm:space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-2.5">
           <Layers
@@ -104,7 +104,7 @@ export function SeasonGrid({
         )}
       </header>
 
-      <div className="grid grid-cols-1 gap-y-1 sm:grid-cols-2 sm:gap-x-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
         {visibleSeasons.map((season, itemIndex) => {
           const isCurrent =
             Boolean(season.isCurrent) || season.id === currentAnimeId;
@@ -130,13 +130,15 @@ export function SeasonGrid({
           const initial = season.title.trim().charAt(0).toLocaleUpperCase();
 
           const row = (
-            <div className="flex min-w-0 items-center gap-2.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-3 p-2.5 sm:p-3">
               <span
                 className={
-                  "grid size-6 shrink-0 place-items-center rounded-full border text-[10px] font-semibold " +
+                  "grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-semibold " +
                   (isWatched
-                    ? "border-emerald-400/30 text-emerald-300"
-                    : "border-white/10 text-zinc-500")
+                    ? "border-emerald-400/30 bg-emerald-400/[0.06] text-emerald-300"
+                    : isCurrent
+                      ? "border-violet-300/30 bg-violet-300/[0.08] text-violet-200"
+                      : "border-white/10 bg-white/[0.025] text-zinc-400")
                 }
               >
                 {isWatched ? "✓" : stepNumber}
@@ -145,40 +147,38 @@ export function SeasonGrid({
                 <img
                   src={season.coverImage}
                   alt=""
-                  width={44}
-                  height={60}
+                  width={56}
+                  height={84}
                   loading="lazy"
                   decoding="async"
-                  className="h-[60px] w-11 shrink-0 object-cover"
+                  className="h-[84px] w-14 shrink-0 rounded-md object-cover"
                 />
               ) : (
                 <span
                   aria-hidden="true"
-                  className="grid h-[60px] w-11 shrink-0 place-items-center bg-white/[0.04] text-sm font-semibold text-zinc-500"
+                  className="grid h-[84px] w-14 shrink-0 place-items-center rounded-md bg-white/[0.04] text-sm font-semibold text-zinc-500"
                 >
                   {initial || "?"}
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-start gap-1.5">
-                  {isCurrent && !isUnreleased && (
-                    <span
-                      aria-hidden="true"
-                      title={t("Đang xem")}
-                      className="mt-1.5 size-1.5 shrink-0 rounded-full bg-violet-400"
-                    />
-                  )}
-                  <span className="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-zinc-100">
-                    {season.title}
-                  </span>
+                <span
+                  className={`line-clamp-2 text-sm font-semibold leading-snug ${isCurrent ? "text-white" : "text-zinc-100 group-hover:text-violet-100"}`}
+                >
+                  {season.title}
+                </span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                  <span className="text-zinc-500">{meta}</span>
                   {isUnreleased && (
-                    <span className="shrink-0 pt-0.5 text-[10px] text-zinc-500">
+                    <span className="rounded-full bg-amber-400/[0.08] px-1.5 py-0.5 font-medium text-amber-200/80">
                       {t("Chưa ra mắt")}
                     </span>
                   )}
-                </span>
-                <span className="mt-1 block truncate text-[11px] text-zinc-500">
-                  {meta}
+                  {isCurrent && !isUnreleased && (
+                    <span className="rounded-full bg-violet-400/[0.08] px-1.5 py-0.5 font-medium text-violet-200/80">
+                      {t("Đang xem")}
+                    </span>
+                  )}
                 </span>
                 {stepLabel && (
                   <span
@@ -196,14 +196,21 @@ export function SeasonGrid({
 
           if (isUnreleased && !isCurrent) {
             return (
-              <div key={season.id} className="opacity-55">
+              <div
+                key={season.id}
+                className="min-w-0 rounded-xl border border-white/[0.06] bg-white/[0.02]"
+              >
                 {row}
               </div>
             );
           }
           if (isCurrent) {
             return (
-              <div key={season.id} aria-current="page" className="min-w-0">
+              <div
+                key={season.id}
+                aria-current="page"
+                className="min-w-0 rounded-xl border border-violet-300/20 bg-violet-300/[0.045]"
+              >
                 {row}
               </div>
             );
@@ -217,7 +224,7 @@ export function SeasonGrid({
             <Link
               key={season.id}
               href={href}
-              className="block min-w-0 hover:bg-white/[0.035] focus-visible:outline-2 focus-visible:outline-violet-300"
+              className="group block min-w-0 rounded-xl border border-white/[0.06] bg-white/[0.02] transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.12] hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-violet-300"
             >
               {row}
             </Link>
