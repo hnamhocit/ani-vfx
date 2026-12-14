@@ -157,9 +157,10 @@ export const useWatchStore = create<WatchState>((set, get) => ({
         streamLoading: false,
         streamServers: [],
         activeServer: null,
+        streamError: null,
         resumeTime: 0,
         showResumePrompt: false,
-        isTrailerMode: Boolean(anime.trailer?.id),
+        isTrailerMode: false,
       });
       return;
     }

@@ -60,7 +60,7 @@ export function WatchControlBar({
   );
 
   return (
-    <div className="@container border-b border-white/10 px-1 py-2.5 sm:px-0">
+    <div className="@container border-t border-white/10 bg-[#0d0f18] px-3 py-3 sm:px-4">
       {isUpcoming ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <p className="flex items-center gap-2 text-xs font-semibold text-amber-200 sm:text-sm">

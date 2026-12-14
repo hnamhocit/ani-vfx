@@ -102,15 +102,17 @@ export function AnimeWatchClient({
     <div className="min-h-screen bg-[#07080c] text-zinc-100 flex flex-col font-sans">
       <Navbar />
       <WatchBreadcrumb />
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-          <div className="lg:col-span-8 space-y-5 sm:space-y-6">
-            <WatchPlayerSection
-              seasonList={seasonList}
-              source={source}
-              onRetryStream={loadStream}
-            />
-            <WatchControlBar source={source} />
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
+          <div className="lg:col-span-8 space-y-6 sm:space-y-8">
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0d0f18] shadow-xl">
+              <WatchPlayerSection
+                seasonList={seasonList}
+                source={source}
+                onRetryStream={loadStream}
+              />
+              <WatchControlBar source={source} />
+            </div>
             <WatchInfoHeader />
             <SeasonGrid
               seasonList={seasonList}

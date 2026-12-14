@@ -58,7 +58,13 @@ export function SeasonGrid({
   );
 
   return (
-    <section className="space-y-4 select-none sm:space-y-5">
+    <section
+      className={`select-none ${
+        mode === "watch"
+          ? "space-y-4 rounded-2xl border border-white/[0.08] bg-[#111320]/70 p-4 sm:p-5"
+          : "space-y-4 sm:space-y-5"
+      }`}
+    >
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-2.5">
           <Layers
