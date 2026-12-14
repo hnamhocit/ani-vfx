@@ -3,9 +3,9 @@
 import { Bookmark, Check, Film, Play, Star } from "lucide-react";
 import Link from "next/link";
 import type React from "react";
-import { useEffect, useState } from "react";
-import { useAnimeApp } from "@/context/AnimeAppContext";
+import { useState } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import type { AniListMedia } from "@/types/anilist";
 
 interface AnimeCardProps {
@@ -19,19 +19,29 @@ export function AnimeCard({
   priority = false,
   className = "",
 }: AnimeCardProps) {
-  const { isBookmarked, toggleBookmark, addToHistory } = useAnimeApp();
+  const bookmarked = useAnimeAppStore((s) =>
+    s.watchlist.some((item) => item.id === anime.id),
+  );
+  const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
+  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
   const { t } = useI18n();
-  const bookmarked = isBookmarked(anime.id);
 
-  const initialPoster =
-    anime.coverImage?.extraLarge || anime.coverImage?.large || "";
-  const [imgSrc, setImgSrc] = useState(initialPoster);
-  const [imgFailed, setImgFailed] = useState(false);
+  const imageCandidates = [
+    anime.coverImage?.large,
+    anime.coverImage?.extraLarge,
+    anime.bannerImage,
+  ].filter(
+    (src, idx, arr): src is string => Boolean(src) && arr.indexOf(src) === idx,
+  );
+  const [fallbackState, setFallbackState] = useState<{
+    id: number;
+    index: number;
+  }>({ id: anime.id, index: 0 });
 
-  useEffect(() => {
-    setImgSrc(anime.coverImage?.extraLarge || anime.coverImage?.large || "");
-    setImgFailed(false);
-  }, [anime.coverImage?.extraLarge, anime.coverImage?.large]);
+  const candidateIndex =
+    fallbackState.id === anime.id ? fallbackState.index : 0;
+  const imgSrc = imageCandidates[candidateIndex] ?? "";
+  const imgFailed = !imgSrc;
 
   const displayTitle = anime.title?.english || anime.title?.romaji || "Unknown";
   const nativeTitle = anime.title?.native;
@@ -52,13 +62,7 @@ export function AnimeCard({
   };
 
   const handleImgError = () => {
-    if (anime.coverImage?.large && imgSrc !== anime.coverImage.large) {
-      setImgSrc(anime.coverImage.large);
-    } else if (anime.bannerImage && imgSrc !== anime.bannerImage) {
-      setImgSrc(anime.bannerImage);
-    } else {
-      setImgFailed(true);
-    }
+    setFallbackState({ id: anime.id, index: candidateIndex + 1 });
   };
 
   return (

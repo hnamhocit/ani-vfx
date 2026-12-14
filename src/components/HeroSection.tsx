@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAnimeApp } from "@/context/AnimeAppContext";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import type { AniListMedia } from "@/types/anilist";
 import { HeroBackdrop } from "./home/HeroBackdrop";
 
@@ -30,8 +30,9 @@ export function HeroSection({
   featuredList,
   isLoading = false,
 }: HeroSectionProps) {
-  const { isBookmarked, toggleBookmark, openTrailerModal, addToHistory } =
-    useAnimeApp();
+  const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
+  const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
+  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
   const { t } = useI18n();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -48,6 +49,12 @@ export function HeroSection({
 
   const totalSlides = uniqueFeatured.length;
   const activeIndex = currentIndex < totalSlides ? currentIndex : 0;
+  const activeAnimeId = uniqueFeatured[activeIndex]?.id;
+  const bookmarked = useAnimeAppStore((s) =>
+    activeAnimeId
+      ? s.watchlist.some((item) => item.id === activeAnimeId)
+      : false,
+  );
   const [hasTransitioned, setHasTransitioned] = useState(false);
 
   const handleNext = useCallback(() => {
@@ -109,7 +116,6 @@ export function HeroSection({
   if (totalSlides === 0) return null;
 
   const currentAnime = uniqueFeatured[activeIndex];
-  const bookmarked = isBookmarked(currentAnime.id);
   const displayTitle =
     currentAnime.title?.english || currentAnime.title?.romaji || "Unknown";
   const nativeTitle = currentAnime.title?.native;

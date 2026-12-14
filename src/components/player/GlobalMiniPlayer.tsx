@@ -1,12 +1,17 @@
 "use client";
 
 import { PictureInPicture2, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useRef } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { useMiniPlayerStore } from "@/store/useMiniPlayerStore";
 import { useUserStore } from "@/store/useUserStore";
 import { useWatchStore } from "@/store/useWatchStore";
-import { CustomVideoPlayer } from "./CustomVideoPlayer";
+
+const CustomVideoPlayer = dynamic(
+  () => import("./CustomVideoPlayer").then((mod) => mod.CustomVideoPlayer),
+  { ssr: false },
+);
 
 export function GlobalMiniPlayer() {
   const session = useMiniPlayerStore((state) => state.session);

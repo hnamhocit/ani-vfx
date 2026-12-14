@@ -14,7 +14,7 @@ import { WatchInfoHeader } from "@/components/watch/WatchInfoHeader";
 import { WatchPlayerSection } from "@/components/watch/WatchPlayerSection";
 import { WatchSidebar } from "@/components/watch/WatchSidebar";
 import { WatchSynopsisCard } from "@/components/watch/WatchSynopsisCard";
-import { useAnimeApp } from "@/context/AnimeAppContext";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { useUserStore } from "@/store/useUserStore";
 import { useWatchStore } from "@/store/useWatchStore";
 import { buildAnimeSeasons } from "@/utils/seasons";
@@ -28,7 +28,7 @@ export function AnimeWatchClient({
   id,
   initialEpisode = 1,
 }: AnimeWatchClientProps) {
-  const { addToHistory } = useAnimeApp();
+  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
   const getProgress = useUserStore((s) => s.getProgress);
 
   const anime = useWatchStore((s) => s.anime);

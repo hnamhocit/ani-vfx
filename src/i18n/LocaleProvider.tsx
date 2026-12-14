@@ -21,9 +21,12 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 const STORAGE_KEY = "ani-vfx-locale";
 const listeners = new Set<() => void>();
 let currentLocale: Locale = "vi";
+let localeInitialized = false;
 
 function readLocale(): Locale {
   if (typeof window === "undefined") return "vi";
+  if (localeInitialized) return currentLocale;
+  localeInitialized = true;
 
   try {
     const savedLocale = window.localStorage.getItem(STORAGE_KEY);
@@ -67,6 +70,7 @@ function subscribe(listener: () => void) {
 
 function setStoredLocale(nextLocale: Locale) {
   currentLocale = nextLocale;
+  localeInitialized = true;
   try {
     window.localStorage.setItem(STORAGE_KEY, nextLocale);
   } catch {

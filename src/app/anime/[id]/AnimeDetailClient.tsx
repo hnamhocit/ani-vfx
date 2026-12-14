@@ -15,7 +15,7 @@ import { DetailUpcomingScreen } from "@/components/detail/DetailUpcomingScreen";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { SeasonGrid } from "@/components/SeasonGrid";
-import { useAnimeApp } from "@/context/AnimeAppContext";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { DetailStoreProvider, useDetailStore } from "@/store/useDetailStore";
 import type { AniListMedia } from "@/types/anilist";
 import { isAnimeUpcoming } from "@/utils/anime";
@@ -38,7 +38,7 @@ export function AnimeDetailClient({
 }
 
 function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
-  const { addToHistory } = useAnimeApp();
+  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
 
   const anime = useDetailStore((s) => s.anime);
   const episodes = useDetailStore((s) => s.episodes);

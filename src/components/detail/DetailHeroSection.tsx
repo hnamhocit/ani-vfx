@@ -62,13 +62,15 @@ function getStatusBadge(
 
 export function DetailHeroSection() {
   const { t } = useI18n();
-  const isBookmarked = useAnimeAppStore((s) => s.isBookmarked);
   const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
   const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
 
   const latest = useUserStore((s) => s.watchProgress);
   const animeId = useDetailStore((s) => s.animeId);
   const anime = useDetailStore((s) => s.anime);
+  const bookmarked = useAnimeAppStore((s) =>
+    animeId ? s.watchlist.some((item) => item.id === animeId) : false,
+  );
 
   if (!anime || !animeId) return null;
 
@@ -97,7 +99,6 @@ export function DetailHeroSection() {
   const trailerId =
     anime.trailer?.site === "youtube" ? (anime.trailer.id ?? null) : null;
 
-  const bookmarked = isBookmarked(animeId);
   const studioName = anime.studios?.nodes?.[0]?.name;
   const sourceText = anime.source
     ? anime.source.toLowerCase().replace(/_/g, " ")

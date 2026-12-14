@@ -2,7 +2,7 @@
 
 import { ExternalLink, Film, Video, X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { useAnimeApp } from "@/context/AnimeAppContext";
+import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 
 function getSafeYoutubeEmbedUrl(
   youtubeId?: string | null,
@@ -36,7 +36,8 @@ function getSafeYoutubeEmbedUrl(
 }
 
 export function TrailerModal() {
-  const { trailerModal, closeTrailerModal } = useAnimeApp();
+  const trailerModal = useAnimeAppStore((s) => s.trailerModal);
+  const closeTrailerModal = useAnimeAppStore((s) => s.closeTrailerModal);
   const { isOpen, title, youtubeId, embedUrl } = trailerModal;
   const iframeRef = useRef<HTMLIFrameElement>(null);
 

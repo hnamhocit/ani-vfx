@@ -25,7 +25,3 @@ export function AnimeAppProvider({ children }: { children: React.ReactNode }) {
 
   return <>{children}</>;
 }
-
-export function useAnimeApp() {
-  return useAnimeAppStore();
-}
