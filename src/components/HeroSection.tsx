@@ -13,11 +13,10 @@ import {
   Tv,
 } from "lucide-react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAnimeApp } from "@/context/AnimeAppContext";
-import type { AniListMedia } from "@/types/anilist";
 import { useI18n } from "@/i18n/LocaleProvider";
+import type { AniListMedia } from "@/types/anilist";
 import { HeroBackdrop } from "./home/HeroBackdrop";
 
 interface HeroSectionProps {
@@ -49,23 +48,23 @@ export function HeroSection({
 
   const totalSlides = uniqueFeatured.length;
   const activeIndex = currentIndex < totalSlides ? currentIndex : 0;
-  const [slideDirection, setSlideDirection] = useState(1);
+  const [hasTransitioned, setHasTransitioned] = useState(false);
 
   const handleNext = useCallback(() => {
     if (totalSlides <= 1) return;
-    setSlideDirection(1);
+    setHasTransitioned(true);
     setCurrentIndex((prev) => (prev + 1) % totalSlides);
   }, [totalSlides]);
 
   const handlePrev = useCallback(() => {
     if (totalSlides <= 1) return;
-    setSlideDirection(-1);
+    setHasTransitioned(true);
     setCurrentIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
   }, [totalSlides]);
 
   const goToSlide = (idx: number) => {
     if (idx === activeIndex) return;
-    setSlideDirection(idx > activeIndex ? 1 : -1);
+    setHasTransitioned(true);
     setCurrentIndex(idx);
   };
 
@@ -84,7 +83,7 @@ export function HeroSection({
   useEffect(() => {
     if (isLoading || totalSlides <= 1 || isPaused) return;
     const timer = setTimeout(() => {
-      setSlideDirection(1);
+      setHasTransitioned(true);
       setCurrentIndex((activeIndex + 1) % totalSlides);
     }, SLIDE_DURATION_MS);
     return () => clearTimeout(timer);
@@ -92,7 +91,7 @@ export function HeroSection({
 
   if (isLoading) {
     return (
-      <div className="relative w-full h-[480px] sm:h-[520px] md:h-[560px] lg:h-[600px] bg-[#1a1d2e] animate-pulse overflow-hidden rounded-2xl shadow-2xl">
+      <div className="relative w-full h-[430px] sm:h-[520px] md:h-[560px] lg:h-[600px] bg-[#1a1d2e] animate-pulse overflow-hidden rounded-2xl shadow-xl">
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#1a1d2e]/70 to-transparent" />
         <div className="absolute bottom-6 left-4 right-4 sm:left-8 md:left-12 max-w-2xl space-y-3">
           <div className="h-5 w-28 bg-[#242940] rounded-full" />
@@ -133,30 +132,29 @@ export function HeroSection({
 
   return (
     <div
-      className="relative w-full min-h-[490px] sm:h-[530px] md:h-[580px] lg:h-[620px] rounded-2xl overflow-hidden shadow-2xl bg-[#0e1017] group select-none flex flex-col justify-end"
+      className="relative w-full min-h-[430px] sm:h-[530px] md:h-[580px] lg:h-[620px] rounded-2xl overflow-hidden shadow-xl md:shadow-2xl bg-[#0e1017] group select-none flex flex-col justify-end"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {uniqueFeatured.map((anime, idx) => (
-        <HeroBackdrop
-          key={anime.id}
-          anime={anime}
-          isActive={idx === activeIndex}
-        />
-      ))}
+      {uniqueFeatured.map((anime, idx) => {
+        const isActive = idx === activeIndex;
+        const isNext =
+          totalSlides > 1 && idx === (activeIndex + 1) % totalSlides;
+        if (!isActive && !isNext) return null;
+        return (
+          <HeroBackdrop key={anime.id} anime={anime} isActive={isActive} />
+        );
+      })}
 
-      <div className="relative w-full px-4 pt-36 pb-4 sm:px-8 sm:pb-8 md:px-10 md:pb-12 lg:px-12 z-10">
-        <motion.div
+      <div className="relative w-full px-4 pt-24 pb-4 sm:pt-36 sm:px-8 sm:pb-8 md:px-10 md:pb-12 lg:px-12 z-10">
+        <div
           key={currentAnime.id}
-          initial={{ opacity: 0, x: slideDirection * 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.24, ease: "easeOut" }}
-          className="max-w-2xl xl:max-w-3xl space-y-2.5 sm:space-y-3.5"
+          className={`max-w-2xl xl:max-w-3xl space-y-2.5 sm:space-y-3.5 ${hasTransitioned ? "animate-hero-content" : ""}`}
         >
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#7950f2]/35 text-purple-200 border border-purple-500/50 text-[11px] sm:text-xs font-semibold backdrop-blur-md shadow-sm">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#7950f2]/40 text-purple-200 border border-purple-500/50 text-[11px] sm:text-xs font-semibold md:backdrop-blur-md shadow-sm">
               <Sparkles className="w-3 h-3 text-[#b197fc]" />
               {t("Đang phát sóng")}
             </span>
@@ -167,13 +165,13 @@ export function HeroSection({
               </span>
             )}
             {format && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-black/65 text-zinc-200 border border-white/15 text-[11px] sm:text-xs font-medium backdrop-blur-md">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#0b0c10]/85 md:bg-black/65 text-zinc-200 border border-white/15 text-[11px] sm:text-xs font-medium md:backdrop-blur-md">
                 <Tv className="w-3 h-3 text-zinc-400" />
                 {format}
               </span>
             )}
             {year && (
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-black/65 text-zinc-300 border border-white/15 text-[11px] sm:text-xs font-medium backdrop-blur-md">
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#0b0c10]/85 md:bg-black/65 text-zinc-300 border border-white/15 text-[11px] sm:text-xs font-medium md:backdrop-blur-md">
                 {year}
               </span>
             )}
@@ -195,7 +193,7 @@ export function HeroSection({
               {genres.slice(0, 4).map((g, index) => (
                 <span
                   key={g}
-                  className={`${index === 3 ? "hidden sm:inline-flex" : "inline-flex"} text-[11px] sm:text-xs text-zinc-200 bg-white/10 md:bg-black/60 border border-white/15 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg backdrop-blur-md font-medium`}
+                  className={`${index === 3 ? "hidden sm:inline-flex" : "inline-flex"} text-[11px] sm:text-xs text-zinc-200 bg-[#0b0c10]/80 md:bg-black/60 border border-white/15 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg md:backdrop-blur-md font-medium`}
                 >
                   {g}
                 </span>
@@ -223,7 +221,7 @@ export function HeroSection({
             <Link
               href={`/anime/${currentAnime.id}`}
               onClick={() => addToHistory(currentAnime)}
-              className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-100 hover:text-white border border-purple-500/30 hover:border-purple-500/60 font-semibold text-xs sm:text-sm md:text-base backdrop-blur-md transition-all shadow-lg active:scale-95"
+              className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-100 hover:text-white border border-purple-500/30 hover:border-purple-500/60 font-semibold text-xs sm:text-sm md:text-base md:backdrop-blur-md transition-colors shadow-lg active:scale-95"
             >
               <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400 shrink-0" />
               <span>{t("Chi tiết anime")}</span>
@@ -231,7 +229,7 @@ export function HeroSection({
             <button
               type="button"
               onClick={() => toggleBookmark(currentAnime)}
-              className={`shrink-0 p-2.5 sm:p-3 rounded-xl border backdrop-blur-md transition-all active:scale-95 cursor-pointer shadow-lg ${bookmarked ? "bg-[#7950f2]/40 text-purple-300 border-purple-500/70 shadow-purple-600/30" : "bg-[#1a1d2e] text-zinc-300 hover:text-white border-purple-500/30 hover:bg-[#242940]"}`}
+              className={`shrink-0 p-2.5 sm:p-3 rounded-xl border md:backdrop-blur-md transition-colors active:scale-95 cursor-pointer shadow-lg ${bookmarked ? "bg-[#7950f2]/40 text-purple-300 border-purple-500/70 shadow-purple-600/30" : "bg-[#1a1d2e] text-zinc-300 hover:text-white border-purple-500/30 hover:bg-[#242940]"}`}
               title={bookmarked ? "Đã lưu" : "Lưu"}
               aria-label="Lưu"
             >
@@ -242,10 +240,10 @@ export function HeroSection({
               )}
             </button>
           </div>
-        </motion.div>
+        </div>
 
         {totalSlides > 1 && (
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between md:mt-0 md:pt-0 md:border-none md:absolute md:bottom-10 md:right-10 z-20 md:gap-2">
+          <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between md:mt-0 md:pt-0 md:border-none md:absolute md:bottom-10 md:right-10 z-20 md:gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2">
               {uniqueFeatured.slice(0, 5).map((anime, idx) => {
                 const isActive = idx === activeIndex;
@@ -254,8 +252,10 @@ export function HeroSection({
                     key={`${anime.id}-${idx}`}
                     type="button"
                     onClick={() => goToSlide(idx)}
-                    className={`relative px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-300 cursor-pointer overflow-hidden backdrop-blur-md ${isActive ? "bg-[#7950f2]/40 text-white border border-purple-500/70 shadow-lg shadow-purple-600/30" : "bg-white/5 md:bg-black/60 text-zinc-400 hover:text-white border border-white/10 hover:bg-black/80"}`}
-                    title={anime.title?.english || anime.title?.romaji || undefined}
+                    className={`relative px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-colors duration-200 cursor-pointer overflow-hidden md:backdrop-blur-md ${isActive ? "bg-[#7950f2]/40 text-white border border-purple-500/70 shadow-lg shadow-purple-600/30" : "bg-white/10 md:bg-black/60 text-zinc-400 hover:text-white border border-white/10 hover:bg-black/80"}`}
+                    title={
+                      anime.title?.english || anime.title?.romaji || undefined
+                    }
                     aria-label={`Slide ${idx + 1}`}
                   >
                     <span>0{idx + 1}</span>
@@ -277,7 +277,7 @@ export function HeroSection({
             <button
               type="button"
               onClick={() => setIsPaused((p) => !p)}
-              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 md:bg-black/60 hover:bg-black/80 text-zinc-300 hover:text-white border border-white/10 backdrop-blur-md transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/10 md:bg-black/60 hover:bg-black/80 text-zinc-300 hover:text-white border border-white/10 md:backdrop-blur-md transition-colors cursor-pointer"
               title={isPaused ? "Tiếp tục" : "Tạm dừng"}
               aria-label={isPaused ? "Tiếp tục" : "Tạm dừng"}
             >

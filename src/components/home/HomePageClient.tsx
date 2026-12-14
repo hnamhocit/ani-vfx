@@ -1,7 +1,6 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { use, useEffect } from "react";
 import { AnimeRow } from "@/components/AnimeRow";
 import { Footer } from "@/components/Footer";
@@ -28,16 +27,6 @@ export function HomePageClient({
 }) {
   const initialLists = use(listsPromise);
   const { t } = useI18n();
-  const prefersReducedMotion = useReducedMotion();
-  const revealProps = {
-    initial: prefersReducedMotion ? false : { opacity: 0, y: 10 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.08 },
-    transition: {
-      duration: prefersReducedMotion ? 0 : 0.36,
-      ease: "easeOut" as const,
-    },
-  };
   const openSearchModal = useAnimeAppStore((s) => s.openSearchModal);
   const season = useHomeAnimeList(
     fetchSeasonNow,
@@ -75,19 +64,15 @@ export function HomePageClient({
       <main className="flex-1 max-w-7xl 2xl:max-w-[1540px] mx-auto w-full px-3.5 sm:px-6 md:px-8 pt-4 sm:pt-6 pb-12 space-y-5 sm:space-y-8">
         <WelcomeHeader />
 
-        <motion.section {...revealProps} aria-label={t("Phim nổi bật")}>
+        <section aria-label={t("Phim nổi bật")}>
           <HeroSection
             featuredList={initialLists.featured.data}
             isLoading={season.isLoading}
           />
-        </motion.section>
+        </section>
 
-        <div className="space-y-8 pt-2">
-          <motion.div
-            {...revealProps}
-            id={homeCategoryId("now")}
-            className="scroll-mt-20"
-          >
+        <div className="space-y-6 sm:space-y-8 pt-1 sm:pt-2">
+          <div id={homeCategoryId("now")} className="scroll-mt-20 perf-section">
             <AnimeRow
               title={t("Đang phát sóng mùa này")}
               subtitle={t(
@@ -98,12 +83,11 @@ export function HomePageClient({
               error={season.error}
               onRetry={season.reload}
             />
-          </motion.div>
+          </div>
 
-          <motion.div
-            {...revealProps}
+          <div
             id={homeCategoryId("popular")}
-            className="scroll-mt-20"
+            className="scroll-mt-20 perf-section"
           >
             <AnimeRow
               title={t("Top thịnh hành")}
@@ -115,12 +99,11 @@ export function HomePageClient({
               error={popular.error}
               onRetry={popular.reload}
             />
-          </motion.div>
+          </div>
 
-          <motion.div
-            {...revealProps}
+          <div
             id={homeCategoryId("upcoming")}
-            className="scroll-mt-20"
+            className="scroll-mt-20 perf-section"
           >
             <AnimeRow
               title={t("Sắp ra mắt")}
@@ -132,13 +115,10 @@ export function HomePageClient({
               error={upcoming.error}
               onRetry={upcoming.reload}
             />
-          </motion.div>
+          </div>
         </div>
 
-        <motion.section
-          {...revealProps}
-          className="relative overflow-hidden rounded-2xl bg-[#111320] border border-zinc-800/90 p-6 sm:p-8"
-        >
+        <section className="perf-section relative overflow-hidden rounded-2xl bg-[#111320] border border-zinc-800/90 p-5 sm:p-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-1.5 max-w-xl">
               <h2 className="font-heading text-xl sm:text-2xl font-bold text-white">
@@ -161,7 +141,7 @@ export function HomePageClient({
               </kbd>
             </button>
           </div>
-        </motion.section>
+        </section>
       </main>
 
       <Footer />

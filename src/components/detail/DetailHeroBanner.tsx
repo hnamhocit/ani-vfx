@@ -38,7 +38,7 @@ export function DetailHeroBanner({
       <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c10]/80 via-transparent to-[#0b0c10]/80" />
 
       <div className="absolute top-0 inset-x-0 z-20 max-w-7xl 2xl:max-w-[1540px] mx-auto px-4 sm:px-6 md:px-8 pt-4 sm:pt-6 flex items-center justify-between gap-2 text-xs sm:text-sm">
-        <div className="flex items-center gap-1.5 sm:gap-2 font-semibold text-zinc-200 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 font-semibold text-zinc-200 bg-black/70 md:bg-black/50 md:backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 min-w-0">
           <Link
             href="/"
             className="hover:text-purple-300 transition-colors flex items-center gap-1 shrink-0"
@@ -54,7 +54,7 @@ export function DetailHeroBanner({
           href={`https://anilist.co/anime/${animeId}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-purple-200 hover:text-white transition-colors bg-black/55 hover:bg-purple-950/80 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-purple-400/30"
+          className="shrink-0 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-purple-200 hover:text-white transition-colors bg-black/75 md:bg-black/55 hover:bg-purple-950/80 md:backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-purple-400/30"
         >
           <span>AniList</span>
           <ExternalLink className="w-3.5 h-3.5" />

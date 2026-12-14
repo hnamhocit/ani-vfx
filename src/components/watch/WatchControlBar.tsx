@@ -84,7 +84,7 @@ export function WatchControlBar({
         </div>
       ) : (
         <div className="flex flex-col gap-2.5 @min-[52rem]:flex-row @min-[52rem]:items-center @min-[52rem]:justify-between">
-          <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 @min-[52rem]:flex-nowrap">
             <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-zinc-400">
               <Server aria-hidden="true" className="size-4 text-zinc-500" />
               {t("Máy chủ")}

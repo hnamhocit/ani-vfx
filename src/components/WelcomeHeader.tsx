@@ -3,10 +3,10 @@
 import { ArrowUpRight, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { indexEpisodeProgress, useUserStore } from "@/store/useUserStore";
 import { getWatchAction } from "@/utils/watch-action";
-import { useI18n } from "@/i18n/LocaleProvider";
 
 export function WelcomeHeader() {
   const user = useUserStore((s) => s.user);
@@ -61,13 +61,13 @@ export function WelcomeHeader() {
     : null;
 
   return (
-    <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-3 px-1 py-1 select-none">
-      <div className="space-y-1">
+    <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3 px-0.5 py-0.5 sm:px-1 sm:py-1 select-none">
+      <div className="space-y-0.5 sm:space-y-1">
         <a
           href="https://hnamhocit.vercel.app"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-purple-300 transition-colors group"
+          className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-purple-300 transition-colors group"
         >
           <span>{t("Made by")}</span>
           <span className="font-bold text-purple-300 group-hover:text-white underline decoration-purple-400/50 underline-offset-2">
@@ -86,10 +86,10 @@ export function WelcomeHeader() {
       </div>
 
       {latestAnime && action && (
-        <div className="flex items-center gap-2.5 self-start md:self-auto">
+        <div className="flex items-center gap-2.5 w-full md:w-auto">
           <Link
             href={action.href}
-            className="group flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#131624] hover:bg-[#1a1e30] border border-purple-500/25 hover:border-purple-400/60 transition shadow-md max-w-[320px]"
+            className="group flex items-center gap-2.5 px-3 py-2 sm:px-3.5 rounded-2xl bg-[#131624] hover:bg-[#1a1e30] border border-purple-500/25 hover:border-purple-400/60 transition shadow-md w-full md:w-auto md:max-w-[320px]"
           >
             <span className="w-8 h-8 rounded-xl bg-purple-600/25 text-purple-300 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center shrink-0 transition">
               <Play className="w-4 h-4 fill-current ml-0.5" />

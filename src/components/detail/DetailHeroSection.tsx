@@ -198,7 +198,7 @@ export function DetailHeroSection() {
                     <Link
                       key={tag.name}
                       href={`/explore?tag=${encodeURIComponent(tag.name)}`}
-                      className="rounded-lg border border-violet-400/20 bg-violet-400/[0.06] px-2.5 py-1 text-xs font-semibold text-violet-200/90 hover:bg-violet-400/15 hover:text-white"
+                      className="hidden sm:inline-flex rounded-lg border border-violet-400/20 bg-violet-400/[0.06] px-2.5 py-1 text-xs font-semibold text-violet-200/90 hover:bg-violet-400/15 hover:text-white"
                     >
                       {tag.name}
                     </Link>
@@ -206,10 +206,10 @@ export function DetailHeroSection() {
               </div>
             )}
 
-            <div className="flex items-center justify-center md:justify-start gap-3 flex-wrap pt-1">
+            <div className="flex items-center justify-center md:justify-start gap-2.5 sm:gap-3 flex-wrap pt-1">
               <Link
                 href={action.href}
-                className="flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#6741d9] hover:to-[#845ef7] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-purple-600/30 transition-all active:scale-98"
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#6741d9] hover:to-[#845ef7] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-purple-600/30 transition-all active:scale-98"
               >
                 <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
                 <span>{translateWatchActionLabel(action.label, t)}</span>
@@ -219,7 +219,7 @@ export function DetailHeroSection() {
                 <button
                   type="button"
                   onClick={() => openTrailerModal(displayTitle, trailerId)}
-                  className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#161927] hover:bg-[#1f2336] text-zinc-200 font-bold text-sm sm:text-base border border-white/10 transition cursor-pointer active:scale-98"
+                  className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl bg-[#161927] hover:bg-[#1f2336] text-zinc-200 font-bold text-sm sm:text-base border border-white/10 transition cursor-pointer active:scale-98"
                 >
                   <Film className="w-4 h-4 text-purple-400" />
                   <span>{t("Xem trailer")}</span>
@@ -229,7 +229,7 @@ export function DetailHeroSection() {
               <button
                 type="button"
                 onClick={() => toggleBookmark(anime)}
-                className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm sm:text-base border transition-all cursor-pointer active:scale-98 ${
+                className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl font-bold text-sm sm:text-base border transition-all cursor-pointer active:scale-98 ${
                   bookmarked
                     ? "bg-emerald-600/20 text-emerald-300 border-emerald-500/40"
                     : "bg-[#161927] hover:bg-[#1f2336] text-zinc-200 border-white/10"

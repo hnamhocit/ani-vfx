@@ -26,7 +26,7 @@ export function Navbar() {
   const libraryCount = watchlist.length + history.length;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#0b0c10]/85 backdrop-blur-xl select-none">
+    <header className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#0b0c10]/95 md:bg-[#0b0c10]/85 md:backdrop-blur-xl select-none">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
         <Link
           href="/"
@@ -92,7 +92,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setLocale(locale === "vi" ? "en" : "vi")}
-            className="min-w-10 rounded-lg px-2 py-1.5 text-xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
+            className="hidden sm:inline-flex min-w-10 items-center justify-center rounded-lg px-2 py-1.5 text-xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
             aria-label={
               locale === "vi" ? "Switch to English" : "Chuyển sang tiếng Việt"
             }
@@ -125,10 +125,22 @@ export function Navbar() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-white/[0.08] bg-[#0b0c10] px-4 py-3 space-y-2.5">
+        <div className="md:hidden border-t border-white/[0.08] bg-[#0b0c10] px-4 py-3 space-y-3">
           <Suspense fallback={<div className="h-10" />}>
             <MobileCategoryNav onClose={() => setMobileMenuOpen(false)} />
           </Suspense>
+          <div className="flex items-center justify-between pt-2 border-t border-white/[0.08]">
+            <span className="text-xs font-medium text-zinc-400">
+              {locale === "vi" ? "Ngôn ngữ" : "Language"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "vi" ? "en" : "vi")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-bold text-zinc-200 hover:bg-white/10"
+            >
+              {locale === "vi" ? "Tiếng Việt (VI)" : "English (EN)"}
+            </button>
+          </div>
         </div>
       )}
     </header>
