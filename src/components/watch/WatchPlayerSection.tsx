@@ -49,6 +49,7 @@ export function WatchPlayerSection({
   const [syncFeedback, setSyncFeedback] = useState<"synced" | "failed" | null>(
     null,
   );
+  const [showLoginNudge, setShowLoginNudge] = useState(false);
   const videoTimeRef = useRef(0);
   const lastUiSecond = useRef(-1);
   const skipSegmentsRef = useRef(skipSegments);
@@ -62,6 +63,8 @@ export function WatchPlayerSection({
   const autoSkipOpEd = useUserStore((s) => s.autoSkipOpEd);
   const markWatched = useUserStore((s) => s.markWatched);
   const syncToAniList = useUserStore((s) => s.syncToAniList);
+  const isAuthenticated = useUserStore((s) => s.isAuthenticated);
+  const login = useUserStore((s) => s.login);
 
   const animeId = useWatchStore((s) => s.animeId);
   const anime = useWatchStore((s) => s.anime);
@@ -359,6 +362,9 @@ export function WatchPlayerSection({
   const handleVideoEnded = () => {
     markWatched(animeId, currentEpisode);
     syncEpisodeProgress(animeId, currentEpisode);
+    if (!isAuthenticated) {
+      setShowLoginNudge(true);
+    }
     if (hasNextEpisode && autoPlayNextEpisode) setNextEpisodeCountdown(5);
   };
 
@@ -571,6 +577,30 @@ export function WatchPlayerSection({
                 : "Không thể đồng bộ AniList; hãy kết nối lại trong thư viện.",
             )}
           </output>
+        )}
+        {showLoginNudge && !isAuthenticated && (
+          <div className="absolute left-3 top-3 z-20 flex max-w-sm flex-wrap items-center gap-2 rounded-xl border border-violet-400/35 bg-black/85 px-3 py-2 text-xs text-zinc-100 shadow-xl backdrop-blur">
+            <span className="flex-1 min-w-[180px]">
+              {t(
+                "Thích trải nghiệm này? Đăng nhập để đồng bộ tiến độ AniList tự động sau mỗi tập.",
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => void login()}
+              className="cursor-pointer rounded-lg bg-violet-600 px-2.5 py-1 font-bold text-white hover:bg-violet-500"
+            >
+              {t("Đăng nhập ngay")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLoginNudge(false)}
+              aria-label={t("Đóng")}
+              className="cursor-pointer rounded px-1.5 py-0.5 text-zinc-400 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
         )}
 
         {activeServer &&

@@ -65,7 +65,7 @@ export function ReleaseNotesDialog() {
               <Sparkles aria-hidden="true" className="size-3.5" />
               {t("Phiên bản mới")}
               <span aria-hidden="true">·</span>
-              {locale === "vi" ? "13/12/2026" : "Dec 13, 2026"}
+              {locale === "vi" ? "15/12/2026" : "Dec 15, 2026"}
             </p>
             <h2
               id="release-notes-title"

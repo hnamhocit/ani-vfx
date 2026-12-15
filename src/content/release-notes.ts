@@ -1,19 +1,19 @@
 // Increase the version whenever the published release notes change.
-export const RELEASE_NOTES_VERSION = "2026-12-13";
+export const RELEASE_NOTES_VERSION = "2026-12-15";
 
 export const releaseNotesMarkdown = {
-  vi: `- **Khám phá anime dễ hơn:** kết hợp bộ lọc năm, mùa, định dạng, trạng thái, thể loại và chủ đề.
-- **Trang anime gọn gàng hơn:** thứ tự xem, danh sách tập, diễn viên và thông tin sản xuất được sắp xếp dễ theo dõi.
-- **Tìm thêm điều bạn thích:** xem bảng xếp hạng anime, nhân vật, diễn viên lồng tiếng và studio.
-- **Xem phim thuận tiện hơn:** các điều khiển trình phát được sắp xếp gọn, dễ chọn máy chủ và chuyển tập.
-- **Đăng nhập tiếp tục đúng nơi:** sau khi đăng nhập, bạn được đưa về trang đang xem.
-- **Dữ liệu nhất quán hơn, tải trang nhẹ hơn** để trải nghiệm khám phá mượt mà hơn.
+  vi: `- **Kệ "Tiếp tục xem" ngay trang chủ:** Quay lại đúng tập và đoạn đang xem dở chỉ với 1 chạm.
+- **Tải trang nhanh & ổn định hơn:** Gom dữ liệu trong 1 lượt tải, chống nghẽn mạng khi chuyển phim liên tục.
+- **Nguồn phát dự phòng & tự hồi phục:** Tự động chuyển nguồn OPhim khi server chính gián đoạn, nhớ server và tốc độ phát.
+- **Trình phát thông minh hơn:** Tự bỏ qua OP/ED, chế độ Tắt đèn, hỗ trợ anime dài 1000+ tập dễ chọn hơn.
+- **Thư viện & AniList 2 chiều:** Phân loại trạng thái phim, nhập danh sách từ AniList và sao lưu JSON.
+- **Đăng nhập ngay** ở góc trên để đồng bộ trải nghiệm cá nhân hóa trên AniVFX!
 `,
-  en: `- **Discover anime more easily:** combine year, season, format, status, genre, and theme filters.
-- **Clearer anime pages:** watch order, episode lists, cast, and production details are easier to follow.
-- **Find more favorites:** browse charts for anime, characters, voice actors, and studios.
-- **A smoother viewing experience:** player controls are tidier, making it easier to choose a server and switch episodes.
-- **Pick up where you left off:** after signing in, you return to the page you were viewing.
-- **More consistent data and lighter page loading** make browsing feel smoother.
+  en: `- **Continue Watching on Home:** Jump right back to the exact episode and timestamp you left off.
+- **Faster & more reliable loading:** Single round-trip data fetching with built-in rate-limit protection.
+- **Multi-provider fallback & recovery:** Automatic OPhim fallback, HLS error recovery, and remembered server/speed preferences.
+- **Smarter video player:** Auto-skip OP/ED, Lights Off mode, and redesigned episode range picker for 1000+ episode series.
+- **Upgraded Library & 2-way AniList Sync:** Watchlist statuses, 1-click AniList import, and JSON backup export/import.
+- **Sign in** from the top bar to personalize your daily AniVFX experience!
 `,
 } as const;

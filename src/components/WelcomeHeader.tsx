@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Play } from "lucide-react";
+import { ArrowUpRight, LogIn, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
@@ -14,6 +14,7 @@ import {
 export function WelcomeHeader() {
   const user = useUserStore((s) => s.user);
   const isAuthenticated = useUserStore((s) => s.isAuthenticated);
+  const login = useUserStore((s) => s.login);
   const watchProgress = useUserStore((s) => s.watchProgress);
   const history = useAnimeAppStore((s) => s.history);
   const { t } = useI18n();
@@ -86,6 +87,23 @@ export function WelcomeHeader() {
           </span>{" "}
           <span>{greeting.emoji}</span>
         </h1>
+        {!isAuthenticated && (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400 pt-0.5">
+            <span>
+              {t(
+                "Đăng nhập để lưu dấu ấn cá nhân & đồng bộ trải nghiệm xem anime mỗi ngày.",
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => void login()}
+              className="inline-flex cursor-pointer items-center gap-1 font-semibold text-violet-300 hover:text-violet-200 underline decoration-violet-400/50 underline-offset-2"
+            >
+              <LogIn className="size-3" />
+              {t("Đăng nhập ngay")}
+            </button>
+          </p>
+        )}
       </div>
 
       {latestAnime && action && (

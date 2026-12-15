@@ -5,6 +5,7 @@ import {
   Download,
   History,
   Info,
+  LogIn,
   RotateCcw,
   Search,
   Star,
@@ -68,6 +69,9 @@ function LibraryContent() {
   const restoreHistory = useAnimeAppStore((s) => s.restoreHistory);
   const importLibraryData = useAnimeAppStore((s) => s.importLibraryData);
 
+  const isAuthenticated = useUserStore((s) => s.isAuthenticated);
+  const login = useUserStore((s) => s.login);
+  const isAuthLoading = useUserStore((s) => s.isLoading);
   const watchProgress = useUserStore((s) => s.watchProgress);
   const clearAnimeProgress = useUserStore((s) => s.clearAnimeProgress);
   const mergeWatchProgress = useUserStore((s) => s.mergeWatchProgress);
@@ -299,6 +303,25 @@ function LibraryContent() {
       </div>
 
       <AniListSyncCard />
+
+      {!isAuthenticated && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-violet-400/25 bg-gradient-to-r from-violet-950/40 via-[#141724] to-[#141724] px-4 py-3.5">
+          <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+            {t(
+              "👋 Bạn đang dùng AniVFX ở chế độ khách. Đăng nhập nhanh (10 giây) để xác nhận tài khoản cá nhân và mở khóa đầy đủ trải nghiệm cùng AniList Sync!",
+            )}
+          </p>
+          <button
+            type="button"
+            disabled={isAuthLoading}
+            onClick={() => void login()}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-600 hover:bg-violet-500 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-md shadow-violet-600/30 transition disabled:opacity-60"
+          >
+            <LogIn className="size-4" />
+            {t("Đăng nhập ngay")}
+          </button>
+        </div>
+      )}
 
       {rawItems.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

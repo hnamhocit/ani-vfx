@@ -464,6 +464,13 @@ const en: Record<string, string> = {
   "Tập cũ trước": "Oldest first",
   "Tập mới trước": "Newest first",
   "Khám phá thêm anime cùng thể loại": "Explore more anime in",
+  "Đăng nhập ngay": "Sign in now",
+  "Đăng nhập để lưu dấu ấn cá nhân & đồng bộ trải nghiệm xem anime mỗi ngày.":
+    "Sign in to save your personal profile & sync your daily anime experience.",
+  "👋 Bạn đang dùng AniVFX ở chế độ khách. Đăng nhập nhanh (10 giây) để xác nhận tài khoản cá nhân và mở khóa đầy đủ trải nghiệm cùng AniList Sync!":
+    "👋 You're browsing AniVFX as a guest. Quick sign-in (10s) to unlock your personal account and full AniList Sync!",
+  "Thích trải nghiệm này? Đăng nhập để đồng bộ tiến độ AniList tự động sau mỗi tập.":
+    "Enjoying this? Sign in to auto-sync your AniList progress after each episode.",
   WINTER: "Winter",
   SPRING: "Spring",
   SUMMER: "Summer",
