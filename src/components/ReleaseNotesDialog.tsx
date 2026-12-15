@@ -20,7 +20,7 @@ export function ReleaseNotesDialog() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (!pathname || pathname === "/callback" || dismissedRef.current) return;
+    if (pathname !== "/" || dismissedRef.current) return;
 
     try {
       if (window.localStorage.getItem(STORAGE_KEY) === RELEASE_NOTES_VERSION) {

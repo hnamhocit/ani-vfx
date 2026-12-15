@@ -43,7 +43,13 @@ export async function fetchEpisodeStream(
     }
 
     return res.json();
-  } catch {
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === "AbortError")
+    ) {
+      throw err;
+    }
     return {
       success: false,
       episode: params.episode,

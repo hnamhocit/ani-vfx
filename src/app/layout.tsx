@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
-import { GlobalMiniPlayer } from "@/components/player/GlobalMiniPlayer";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { NavigationProgress } from "@/components/NavigationProgress";
+import { GlobalMiniPlayer } from "@/components/player/GlobalMiniPlayer";
 import { ReleaseNotesDialog } from "@/components/ReleaseNotesDialog";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { SearchModal } from "@/components/SearchModal";
@@ -103,7 +104,7 @@ export default function RootLayout({
       <head>
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
-      <body className="min-h-full flex flex-col bg-[#0b0c10] text-zinc-100 selection:bg-[#7950f2] selection:text-white font-sans text-base leading-relaxed">
+      <body className="min-h-full flex flex-col bg-[#0b0c10] text-zinc-100 selection:bg-[#7950f2] selection:text-white font-sans text-base leading-relaxed pb-16 md:pb-0">
         <LocaleProvider>
           <AnimeAppProvider>
             <Suspense fallback={null}>
@@ -117,6 +118,9 @@ export default function RootLayout({
             <SearchModal />
             <ScrollToTop />
             <GlobalMiniPlayer />
+            <Suspense fallback={null}>
+              <MobileBottomNav />
+            </Suspense>
           </AnimeAppProvider>
         </LocaleProvider>
       </body>

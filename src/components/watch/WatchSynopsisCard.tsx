@@ -1,6 +1,6 @@
 import { ExpandableSynopsis } from "@/components/shared/ExpandableSynopsis";
-import { useWatchStore } from "@/store/useWatchStore";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useWatchStore } from "@/store/useWatchStore";
 
 export function WatchSynopsisCard() {
   const { t } = useI18n();

@@ -32,7 +32,6 @@ export function HeroSection({
 }: HeroSectionProps) {
   const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
   const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
-  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
   const { t } = useI18n();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -128,11 +127,11 @@ export function HeroSection({
   const description = currentAnime.description?.replace(/<[^>]+>/g, "");
   const genres: string[] = currentAnime.genres || [];
 
+  const youtubeId =
+    currentAnime.trailer?.site === "youtube" ? currentAnime.trailer.id : null;
+
   const handlePlayTrailer = () => {
-    const youtubeId =
-      currentAnime.trailer?.site === "youtube" ? currentAnime.trailer.id : null;
     if (!youtubeId) return;
-    addToHistory(currentAnime);
     openTrailerModal(displayTitle, youtubeId);
   };
 
@@ -184,9 +183,9 @@ export function HeroSection({
           </div>
 
           <div>
-            <h1 className="font-heading text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-normal leading-[1.2] line-clamp-2 drop-shadow-xl">
+            <h2 className="font-heading text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-normal leading-[1.2] line-clamp-2 drop-shadow-xl">
               {displayTitle}
-            </h1>
+            </h2>
             {nativeTitle && nativeTitle !== displayTitle && (
               <p className="hidden sm:block text-xs md:text-sm text-zinc-300 font-medium mt-1 drop-shadow">
                 {nativeTitle}
@@ -214,19 +213,30 @@ export function HeroSection({
           )}
 
           <div className="flex items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
-            <button
-              type="button"
-              onClick={handlePlayTrailer}
-              className="group/btn relative flex-1 sm:flex-initial justify-center flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#845ef7] hover:to-[#a380fc] text-white font-bold text-xs sm:text-sm md:text-base shadow-xl shadow-purple-600/40 hover:shadow-purple-600/60 transition-all transform hover:-translate-y-0.5 cursor-pointer active:scale-95"
-            >
-              <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/25 flex items-center justify-center group-hover/btn:scale-110 transition-transform shrink-0">
-                <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white text-white ml-0.5" />
-              </div>
-              <span className="truncate">{t("Xem Trailer")}</span>
-            </button>
+            {youtubeId ? (
+              <button
+                type="button"
+                onClick={handlePlayTrailer}
+                className="group/btn relative flex-1 sm:flex-initial justify-center flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#845ef7] hover:to-[#a380fc] text-white font-bold text-xs sm:text-sm md:text-base shadow-xl shadow-purple-600/40 hover:shadow-purple-600/60 transition-all transform hover:-translate-y-0.5 cursor-pointer active:scale-95"
+              >
+                <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/25 flex items-center justify-center group-hover/btn:scale-110 transition-transform shrink-0">
+                  <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white text-white ml-0.5" />
+                </div>
+                <span className="truncate">{t("Xem Trailer")}</span>
+              </button>
+            ) : (
+              <Link
+                href={`/anime/${currentAnime.id}/watch?ep=1`}
+                className="group/btn relative flex-1 sm:flex-initial justify-center flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-[#7950f2] to-[#9775fa] hover:from-[#845ef7] hover:to-[#a380fc] text-white font-bold text-xs sm:text-sm md:text-base shadow-xl shadow-purple-600/40 hover:shadow-purple-600/60 transition-all transform hover:-translate-y-0.5 cursor-pointer active:scale-95"
+              >
+                <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/25 flex items-center justify-center group-hover/btn:scale-110 transition-transform shrink-0">
+                  <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white text-white ml-0.5" />
+                </div>
+                <span className="truncate">{t("Xem ngay")}</span>
+              </Link>
+            )}
             <Link
               href={`/anime/${currentAnime.id}`}
-              onClick={() => addToHistory(currentAnime)}
               className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-[#1a1d2e] hover:bg-[#242940] text-zinc-100 hover:text-white border border-purple-500/30 hover:border-purple-500/60 font-semibold text-xs sm:text-sm md:text-base md:backdrop-blur-md transition-colors shadow-lg active:scale-95"
             >
               <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400 shrink-0" />
@@ -236,8 +246,8 @@ export function HeroSection({
               type="button"
               onClick={() => toggleBookmark(currentAnime)}
               className={`shrink-0 p-2.5 sm:p-3 rounded-xl border md:backdrop-blur-md transition-colors active:scale-95 cursor-pointer shadow-lg ${bookmarked ? "bg-[#7950f2]/40 text-purple-300 border-purple-500/70 shadow-purple-600/30" : "bg-[#1a1d2e] text-zinc-300 hover:text-white border-purple-500/30 hover:bg-[#242940]"}`}
-              title={bookmarked ? "Đã lưu" : "Lưu"}
-              aria-label="Lưu"
+              title={bookmarked ? t("Đã lưu") : t("Lưu anime")}
+              aria-label={bookmarked ? t("Đã lưu") : t("Lưu anime")}
             >
               {bookmarked ? (
                 <Check className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -268,7 +278,7 @@ export function HeroSection({
                     {isActive && (
                       <div className="absolute bottom-0 inset-x-0 h-0.5 sm:h-1 bg-black/60 overflow-hidden">
                         <div
-                          key={`${currentIndex}-${isPaused}`}
+                          key={activeIndex}
                           className="h-full bg-[#7950f2] animate-hero-progress"
                           style={{
                             animationPlayState: isPaused ? "paused" : "running",
@@ -284,8 +294,8 @@ export function HeroSection({
               type="button"
               onClick={() => setIsPaused((p) => !p)}
               className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/10 md:bg-black/60 hover:bg-black/80 text-zinc-300 hover:text-white border border-white/10 md:backdrop-blur-md transition-colors cursor-pointer"
-              title={isPaused ? "Tiếp tục" : "Tạm dừng"}
-              aria-label={isPaused ? "Tiếp tục" : "Tạm dừng"}
+              title={isPaused ? t("Tiếp tục") : t("Tạm dừng")}
+              aria-label={isPaused ? t("Tiếp tục") : t("Tạm dừng")}
             >
               {isPaused ? (
                 <Play className="w-3.5 h-3.5 fill-current" />
@@ -303,7 +313,7 @@ export function HeroSection({
             type="button"
             onClick={handlePrev}
             className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-12 h-12 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 backdrop-blur-md items-center justify-center shadow-2xl transition-all opacity-0 group-hover:opacity-100 hover:scale-110 active:scale-95 cursor-pointer"
-            aria-label="Trước"
+            aria-label={t("Trước")}
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
@@ -311,7 +321,7 @@ export function HeroSection({
             type="button"
             onClick={handleNext}
             className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-12 h-12 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 backdrop-blur-md items-center justify-center shadow-2xl transition-all opacity-0 group-hover:opacity-100 hover:scale-110 active:scale-95 cursor-pointer"
-            aria-label="Tiếp"
+            aria-label={t("Tiếp")}
           >
             <ChevronRight className="w-6 h-6" />
           </button>

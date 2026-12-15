@@ -29,6 +29,7 @@ async function fetchTopAniListIds(): Promise<number[]> {
       },
       body: JSON.stringify({ query }),
       next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(6000),
     });
 
     if (!res.ok) return [];

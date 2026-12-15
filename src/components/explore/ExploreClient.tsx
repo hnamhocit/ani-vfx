@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter, Search, X } from "lucide-react";
+import { Filter, RefreshCw, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimeCard, AnimeCardSkeleton } from "@/components/AnimeCard";
@@ -11,6 +11,7 @@ import type { AniListMedia } from "@/types/anilist";
 import { startNavigationProgress } from "@/utils/navigation-progress";
 
 interface ExploreFilters {
+  q: string;
   genres: string[];
   tags: string[];
   year: string;
@@ -38,6 +39,7 @@ const FEATURED_TAGS = [
 
 function makeInitialFilters(params: URLSearchParams): ExploreFilters {
   return {
+    q: params.get("q") ?? "",
     genres: params.getAll("genre"),
     tags: params.getAll("tag"),
     year: params.get("year") ?? "",
@@ -67,6 +69,15 @@ export function ExploreClient() {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const searchParamsKey = searchParams.toString();
+  useEffect(() => {
+    const incoming = makeInitialFilters(new URLSearchParams(searchParamsKey));
+    setFilters((current) =>
+      JSON.stringify(current) === JSON.stringify(incoming) ? current : incoming,
+    );
+  }, [searchParamsKey]);
 
   useEffect(() => {
     let active = true;
@@ -93,41 +104,51 @@ export function ExploreClient() {
     return () => document.removeEventListener("pointerdown", closeTagMenu);
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryTick is a manual retry trigger.
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setIsLoading(true);
       setError(false);
       anilistApi
-        .exploreAnime({
-          genre: filters.genres,
-          tag: filters.tags,
-          year: filters.year || undefined,
-          season: filters.season || undefined,
-          format: filters.format || undefined,
-          status: filters.status || undefined,
-          sort: filters.sort,
-          page,
-        })
+        .exploreAnime(
+          {
+            q: filters.q.trim() || undefined,
+            genre: filters.genres,
+            tag: filters.tags,
+            year: filters.year || undefined,
+            season: filters.season || undefined,
+            format: filters.format || undefined,
+            status: filters.status || undefined,
+            sort: filters.sort,
+            page,
+          },
+          controller.signal,
+        )
         .then((response) => {
-          if (!active) return;
-          setResults((current) =>
-            page === 1 ? response.data : [...current, ...response.data],
-          );
+          if (controller.signal.aborted) return;
+          setResults((current) => {
+            if (page === 1) return response.data;
+            const seen = new Set(current.map((item) => item.id));
+            return [
+              ...current,
+              ...response.data.filter((item) => !seen.has(item.id)),
+            ];
+          });
           setHasNextPage(response.pagination.hasNextPage);
         })
         .catch(() => {
-          if (active) setError(true);
+          if (!controller.signal.aborted) setError(true);
         })
         .finally(() => {
-          if (active) setIsLoading(false);
+          if (!controller.signal.aborted) setIsLoading(false);
         });
     }, 180);
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [filters, page]);
+  }, [filters, page, retryTick]);
 
   const tagNames = useMemo(() => new Set(tags.map((tag) => tag.name)), [tags]);
   const featuredTags = FEATURED_TAGS.filter((tag) => tagNames.has(tag));
@@ -150,6 +171,7 @@ export function ExploreClient() {
     setIsLoading(true);
 
     const params = new URLSearchParams();
+    if (next.q.trim()) params.set("q", next.q.trim());
     next.genres.forEach((genre) => {
       params.append("genre", genre);
     });
@@ -464,6 +486,7 @@ export function ExploreClient() {
                         key={tag.name}
                         id={`explore-tag-option-${index}`}
                         role="option"
+                        tabIndex={-1}
                         aria-selected={index === activeTagIndex}
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => selectTag(tag.name)}
@@ -539,7 +562,8 @@ export function ExploreClient() {
                 : t("Danh sách anime từ AniList")}
             </p>
           </div>
-          {(filters.genres.length > 0 ||
+          {(filters.q ||
+            filters.genres.length > 0 ||
             filters.tags.length > 0 ||
             filters.year ||
             filters.season ||
@@ -549,6 +573,7 @@ export function ExploreClient() {
               type="button"
               onClick={() =>
                 updateFilters({
+                  q: "",
                   genres: [],
                   tags: [],
                   year: "",
@@ -557,16 +582,47 @@ export function ExploreClient() {
                   status: "",
                 })
               }
-              className="shrink-0 text-xs font-semibold text-zinc-400 hover:text-white"
+              className="shrink-0 cursor-pointer text-xs font-semibold text-zinc-400 hover:text-white"
             >
               {t("Xóa bộ lọc")}
             </button>
           )}
         </div>
 
+        <div className="relative max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-zinc-400" />
+          <input
+            type="text"
+            value={filters.q}
+            onChange={(e) => updateFilters({ q: e.target.value })}
+            placeholder={t("Lọc theo tên anime...")}
+            className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-9 pr-9 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-400 focus:outline-none"
+          />
+          {filters.q && (
+            <button
+              type="button"
+              onClick={() => updateFilters({ q: "" })}
+              aria-label={t("Xoá")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
         {error ? (
-          <div className="py-16 text-center text-sm text-zinc-400">
-            {t("Không thể tải dữ liệu. Thử lại sau.")}
+          <div className="py-16 text-center space-y-4">
+            <p className="text-sm text-zinc-400">
+              {t("Không thể tải dữ liệu. Thử lại sau.")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRetryTick((tick) => tick + 1)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-500"
+            >
+              <RefreshCw className="size-3.5" />
+              {t("Thử lại")}
+            </button>
           </div>
         ) : results.length === 0 && isLoading ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
@@ -591,7 +647,7 @@ export function ExploreClient() {
                   type="button"
                   disabled={isLoading}
                   onClick={() => setPage((current) => current + 1)}
-                  className="border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
+                  className="cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
                 >
                   {isLoading ? t("Đang tải dữ liệu...") : t("Xem thêm anime")}
                 </button>

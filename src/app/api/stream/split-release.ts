@@ -84,8 +84,10 @@ export async function resolveSplitRelease(
   let current = first;
   for (let index = 1; index <= 8; index++) {
     const count = current.episodes;
+    const allowReleasingTarget =
+      current.id === media.id && current.status === "RELEASING";
     if (
-      current.status !== "FINISHED" ||
+      (current.status !== "FINISHED" && !allowReleasingTarget) ||
       !count ||
       !Number.isSafeInteger(count) ||
       count < 1

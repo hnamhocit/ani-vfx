@@ -1,6 +1,16 @@
 "use client";
 
-import { Clock, LayoutGrid, List, Search, Tv } from "lucide-react";
+import {
+  ArrowDownUp,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  LayoutGrid,
+  List,
+  Search,
+  Tv,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { useDetailStore } from "@/store/useDetailStore";
@@ -22,6 +32,7 @@ export function DetailEpisodesSection() {
   const setEpisodeSearch = useDetailStore((s) => s.setEpisodeSearch);
 
   const [chunkSelection, setChunkSelection] = useState({ animeId, index: 0 });
+  const [newestFirst, setNewestFirst] = useState(false);
   const selectedChunk =
     chunkSelection.animeId === animeId ? chunkSelection.index : 0;
 
@@ -39,7 +50,7 @@ export function DetailEpisodesSection() {
     return Array.from({ length: count }, (_, idx) => {
       const start = idx * CHUNK_SIZE + 1;
       const end = Math.min((idx + 1) * CHUNK_SIZE, totalEpisodes);
-      return { index: idx, label: `${start} - ${end}` };
+      return { index: idx, label: `${start} – ${end}` };
     });
   }, [totalEpisodes]);
 
@@ -58,13 +69,18 @@ export function DetailEpisodesSection() {
           a.id === exactNum ? -1 : b.id === exactNum ? 1 : a.id - b.id,
         );
       }
-      return matches;
+      return matches.slice(0, 120);
     }
 
-    if (chunks.length === 0) return allEpisodes;
-    const start = selectedChunk * CHUNK_SIZE;
-    return allEpisodes.slice(start, start + CHUNK_SIZE);
-  }, [allEpisodes, episodeSearch, chunks.length, selectedChunk]);
+    const slice =
+      chunks.length === 0
+        ? allEpisodes
+        : allEpisodes.slice(
+            selectedChunk * CHUNK_SIZE,
+            selectedChunk * CHUNK_SIZE + CHUNK_SIZE,
+          );
+    return newestFirst ? [...slice].reverse() : slice;
+  }, [allEpisodes, episodeSearch, chunks.length, selectedChunk, newestFirst]);
 
   if (!anime || !animeId) return null;
 
@@ -78,7 +94,7 @@ export function DetailEpisodesSection() {
               <h2 className="font-heading text-base sm:text-xl font-black text-white">
                 {t("Danh sách tập phim")}
               </h2>
-              <span className="text-xs font-semibold text-zinc-500">
+              <span className="text-xs font-semibold text-zinc-400 tabular-nums">
                 {isUpcoming || totalEpisodes === 0
                   ? t("Chưa khởi chiếu")
                   : `${totalEpisodes} ${t("tập")}`}
@@ -95,7 +111,7 @@ export function DetailEpisodesSection() {
         </div>
 
         {!isUpcoming && totalEpisodes > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:w-56 sm:flex-none">
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -105,14 +121,36 @@ export function DetailEpisodesSection() {
                 placeholder={t("Tìm tập ({total})...", {
                   total: totalEpisodes,
                 })}
-                className="w-full border-b border-white/15 bg-transparent py-2 pl-8 pr-3 text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400 sm:text-sm"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-2 pl-9 pr-8 text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-violet-400 sm:text-sm"
               />
+              {episodeSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setEpisodeSearch("")}
+                  aria-label={t("Xoá")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setNewestFirst((v) => !v)}
+              aria-pressed={newestFirst}
+              title={newestFirst ? t("Tập cũ trước") : t("Tập mới trước")}
+              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/10 hover:text-white aria-pressed:border-violet-400/40 aria-pressed:bg-violet-500/20 aria-pressed:text-violet-100 transition"
+            >
+              <ArrowDownUp className="size-3.5" />
+              <span>{newestFirst ? "N→1" : "1→N"}</span>
+            </button>
+
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setEpisodeViewMode("grid")}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`p-2 rounded-lg transition cursor-pointer ${
                   episodeViewMode === "grid"
                     ? "bg-[#7950f2] text-white shadow-sm"
                     : "text-zinc-400 hover:text-white"
@@ -124,7 +162,7 @@ export function DetailEpisodesSection() {
               <button
                 type="button"
                 onClick={() => setEpisodeViewMode("list")}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`p-2 rounded-lg transition cursor-pointer ${
                   episodeViewMode === "list"
                     ? "bg-[#7950f2] text-white shadow-sm"
                     : "text-zinc-400 hover:text-white"
@@ -139,26 +177,63 @@ export function DetailEpisodesSection() {
       </div>
 
       {chunks.length > 0 && !episodeSearch.trim() && !episodesLoading && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {chunks.map((chunk) => {
-            const active = chunk.index === selectedChunk;
-            return (
-              <button
-                key={chunk.index}
-                type="button"
-                onClick={() =>
-                  setChunkSelection({ animeId, index: chunk.index })
-                }
-                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-violet-400/15 text-violet-100"
-                    : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
-                }`}
-              >
-                {chunk.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={selectedChunk <= 0}
+            onClick={() =>
+              setChunkSelection({
+                animeId,
+                index: Math.max(0, selectedChunk - 1),
+              })
+            }
+            aria-label={t("Nhóm tập trước")}
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35 transition"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+
+          <select
+            value={selectedChunk}
+            onChange={(e) =>
+              setChunkSelection({ animeId, index: Number(e.target.value) })
+            }
+            aria-label={t("Chọn khoảng tập")}
+            className="h-9 min-w-[160px] cursor-pointer rounded-xl border border-violet-400/35 bg-[#151826] px-3 text-xs sm:text-sm font-bold text-white focus:border-violet-400 focus:outline-none tabular-nums"
+          >
+            {chunks.map((chunk) => (
+              <option key={chunk.index} value={chunk.index}>
+                {t("Tập")} {chunk.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={selectedChunk >= chunks.length - 1}
+            onClick={() =>
+              setChunkSelection({
+                animeId,
+                index: Math.min(chunks.length - 1, selectedChunk + 1),
+              })
+            }
+            aria-label={t("Nhóm tập tiếp")}
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35 transition"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+
+          {selectedChunk !== chunks.length - 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setChunkSelection({ animeId, index: chunks.length - 1 })
+              }
+              className="h-9 shrink-0 cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs font-semibold text-zinc-300 hover:bg-white/10 hover:text-white transition"
+            >
+              {t("Mới nhất")}
+            </button>
+          )}
         </div>
       )}
 

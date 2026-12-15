@@ -1,16 +1,38 @@
 "use client";
 
-import { Sparkles, Star, ThumbsUp } from "lucide-react";
+import { ArrowRight, Sparkles, Star, ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import { useDetailStore } from "@/store/useDetailStore";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useDetailStore } from "@/store/useDetailStore";
 
 export function DetailRecommendationsSection() {
   const { t } = useI18n();
+  const anime = useDetailStore((s) => s.anime);
   const recommendations = useDetailStore((s) => s.recommendations);
   const nodes = recommendations?.nodes || [];
+  const primaryGenre = anime?.genres?.[0];
 
-  if (nodes.length === 0) return null;
+  if (nodes.length === 0) {
+    if (!primaryGenre) return null;
+    return (
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121420] px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <Sparkles className="size-5 text-amber-400 shrink-0" />
+          <p className="text-sm text-zinc-300">
+            {t("Khám phá thêm anime cùng thể loại")}{" "}
+            <strong>{primaryGenre}</strong>
+          </p>
+        </div>
+        <Link
+          href={`/explore?genre=${encodeURIComponent(primaryGenre)}`}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600/20 border border-violet-400/30 px-3.5 py-2 text-xs font-bold text-violet-200 hover:bg-violet-600/30 transition"
+        >
+          <span>{t("Xem thêm anime")}</span>
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-4 sm:space-y-5">

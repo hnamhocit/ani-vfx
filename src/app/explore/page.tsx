@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "Khám phá anime | AniVFX",
+  title: "Khám phá anime",
   description: "Lọc anime theo thể loại, mùa phát sóng, năm và chủ đề.",
 };
 

@@ -47,9 +47,7 @@ export function PlayerQualityMenu({
             onClick={() => onSelectQuality(-1)}
             className="w-full px-3 py-2 flex items-center justify-between hover:bg-white/10 text-left font-semibold text-zinc-100 cursor-pointer"
           >
-            <span>
-              Auto{activeAutoHeight ? ` (${activeAutoHeight}p)` : ""}
-            </span>
+            <span>Auto{activeAutoHeight ? ` (${activeAutoHeight}p)` : ""}</span>
             {selectedQuality === -1 && (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
             )}

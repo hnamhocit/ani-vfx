@@ -14,7 +14,7 @@ const anilistClient: AxiosInstance = axios.create({
     typeof window === "undefined"
       ? `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/api/anilist`
       : "/api/anilist",
-  timeout: 10000,
+  timeout: 12_000,
 });
 
 interface CacheEntry<T> {
@@ -25,18 +25,11 @@ interface CacheEntry<T> {
 const cache = new Map<string, CacheEntry<unknown>>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 200;
-const MIN_REQUEST_SPACING_MS = 60;
-let lastRequestTime = 0;
+const MAX_CACHE_ENTRIES = 250;
+const MAX_CONCURRENT = 4;
 
-interface QueueItem<T> {
-  execute: () => Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-}
-
-const queue: QueueItem<unknown>[] = [];
-let isQueueRunning = false;
+let activeCount = 0;
+const pendingQueue: Array<() => void> = [];
 
 function pruneCache(now: number) {
   for (const [key, entry] of cache) {
@@ -49,54 +42,90 @@ function pruneCache(now: number) {
   }
 }
 
-async function processQueue() {
-  if (isQueueRunning) return;
-  isQueueRunning = true;
-  while (queue.length > 0) {
-    const item = queue.shift();
-    if (!item) break;
-    const now = Date.now();
-    const elapsed = now - lastRequestTime;
-    if (elapsed < MIN_REQUEST_SPACING_MS) {
-      await new Promise((r) => setTimeout(r, MIN_REQUEST_SPACING_MS - elapsed));
-    }
-    lastRequestTime = Date.now();
-    try {
-      item.resolve(await item.execute());
-    } catch (err) {
-      item.reject(err);
-    }
+async function runWithConcurrency<T>(
+  task: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Aborted", "AbortError");
   }
-  isQueueRunning = false;
-}
-
-function enqueueRequest<T>(task: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    queue.push({
-      execute: task as () => Promise<unknown>,
-      resolve: (value) => resolve(value as T),
-      reject,
+  if (activeCount >= MAX_CONCURRENT) {
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        const idx = pendingQueue.indexOf(next);
+        if (idx >= 0) pendingQueue.splice(idx, 1);
+        reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+      };
+      const next = () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      pendingQueue.push(next);
     });
-    processQueue();
-  });
+  }
+  activeCount++;
+  try {
+    return await task();
+  } finally {
+    activeCount = Math.max(0, activeCount - 1);
+    const next = pendingQueue.shift();
+    if (next) next();
+  }
 }
 
 function getCacheKey(url: string, params?: Record<string, unknown>): string {
   if (!params) return url;
-  const q = Object.keys(params)
-    .sort()
-    .map((k) => `${k}=${encodeURIComponent(String(params[k]))}`)
-    .join("&");
-  return `${url}?${q}`;
+  const entries = Object.entries(params)
+    .filter(
+      ([, value]) => value !== undefined && value !== null && value !== "",
+    )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, value]) => {
+      if (Array.isArray(value)) {
+        const normalized = [...value].map(String).sort().join("|");
+        return `${k}=[${encodeURIComponent(normalized)}]`;
+      }
+      return `${k}=${encodeURIComponent(String(value))}`;
+    });
+  return entries.length ? `${url}?${entries.join("&")}` : url;
+}
+
+function parseRetryAfterMs(header: unknown): number {
+  const value = Array.isArray(header) ? header[0] : header;
+  const sec = Number(value);
+  if (Number.isFinite(sec) && sec > 0) {
+    return Math.min(sec * 1000, 4000);
+  }
+  return 1500;
+}
+
+function sleep(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 async function requestWithRateLimit<T>(
   url: string,
   params?: Record<string, unknown>,
-  retries = 1,
+  options?: { retries?: number; signal?: AbortSignal },
 ): Promise<T> {
-  const mergedParams = { sfw: true, ...params };
-  const cacheKey = getCacheKey(url, mergedParams);
+  const retries = options?.retries ?? 2;
+  const signal = options?.signal;
+  const cacheKey = getCacheKey(url, params);
 
   const now = Date.now();
   const cached = cache.get(cacheKey);
@@ -107,14 +136,17 @@ async function requestWithRateLimit<T>(
   }
   if (cached) cache.delete(cacheKey);
 
-  const existing = inFlightRequests.get(cacheKey);
-  if (existing) return existing as Promise<T>;
+  // Only share in-flight requests when no caller-specific abort signal is attached
+  if (!signal) {
+    const existing = inFlightRequests.get(cacheKey);
+    if (existing) return existing as Promise<T>;
+  }
 
-  const promise = enqueueRequest(async () => {
+  const promise = runWithConcurrency(async () => {
     let attempt = 0;
     while (attempt <= retries) {
       try {
-        const res = await anilistClient.get<T>(url, { params: mergedParams });
+        const res = await anilistClient.get<T>(url, { params, signal });
         cache.set(cacheKey, {
           data: res.data,
           expiresAt: Date.now() + CACHE_TTL_MS,
@@ -122,19 +154,30 @@ async function requestWithRateLimit<T>(
         pruneCache(Date.now());
         return res.data;
       } catch (error) {
+        if (signal?.aborted || axios.isCancel(error)) throw error;
         const axErr = error as AxiosError;
-        if (axErr.response?.status === 429 && attempt < retries) {
+        const status = axErr.response?.status;
+        if (
+          (status === 429 || status === 502 || status === 503) &&
+          attempt < retries
+        ) {
           attempt++;
-          await new Promise((r) => setTimeout(r, 1000));
+          const delay =
+            status === 429
+              ? parseRetryAfterMs(axErr.response?.headers?.["retry-after"])
+              : 400 * attempt;
+          await sleep(delay, signal);
           continue;
         }
         throw error;
       }
     }
     throw new Error(`Failed: ${url}`);
-  }).finally(() => inFlightRequests.delete(cacheKey));
+  }, signal).finally(() => {
+    if (!signal) inFlightRequests.delete(cacheKey);
+  });
 
-  inFlightRequests.set(cacheKey, promise);
+  if (!signal) inFlightRequests.set(cacheKey, promise);
   return promise;
 }
 
@@ -148,88 +191,143 @@ interface ApiResponse<T> {
   };
 }
 
+export interface AnimeBundleData {
+  anime: AniListMedia;
+  episodes: AnimeEpisodeItem[];
+  recommendations: AniListRecommendationCollection;
+  relations: AniListMediaForSeasons | null;
+  characters?: AniListCharacterCollection;
+  productionStaff?: AniListProductionStaffCollection;
+}
+
 export const anilistApi = {
-  getTopAnime(params?: {
-    filter?: string;
-    type?: string;
-    page?: number;
-    limit?: number;
-  }) {
+  getTopAnime(
+    params?: {
+      filter?: string;
+      type?: string;
+      page?: number;
+      limit?: number;
+    },
+    signal?: AbortSignal,
+  ) {
     return requestWithRateLimit<ApiResponse<AniListMedia[]>>(
       "/top/anime",
       params,
+      { signal },
     );
   },
 
-  getSeasonNow(page?: number) {
-    return requestWithRateLimit<ApiResponse<AniListMedia[]>>("/seasons/now", {
-      page,
+  getSeasonNow(page?: number, signal?: AbortSignal) {
+    return requestWithRateLimit<ApiResponse<AniListMedia[]>>(
+      "/seasons/now",
+      page ? { page } : undefined,
+      { signal },
+    );
+  },
+
+  searchAnime(
+    params: {
+      q?: string;
+      genres?: string;
+      type?: string;
+      order_by?: string;
+      sort?: string;
+      page?: number;
+      limit?: number;
+    },
+    signal?: AbortSignal,
+  ) {
+    return requestWithRateLimit<ApiResponse<AniListMedia[]>>("/anime", params, {
+      signal,
     });
   },
 
-  searchAnime(params: {
-    q?: string;
-    genres?: string;
-    type?: string;
-    order_by?: string;
-    sort?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    return requestWithRateLimit<ApiResponse<AniListMedia[]>>("/anime", params);
+  getAnimeBundle(
+    id: number,
+    view: "detail" | "watch" = "detail",
+    signal?: AbortSignal,
+  ) {
+    return requestWithRateLimit<ApiResponse<AnimeBundleData>>(
+      `/anime/${id}/bundle`,
+      { view },
+      { signal },
+    );
   },
 
-  getAnimeFull(id: number) {
-    return requestWithRateLimit<ApiResponse<AniListMedia>>(`/anime/${id}/full`);
+  getAnimeFull(id: number, signal?: AbortSignal) {
+    return requestWithRateLimit<ApiResponse<AniListMedia>>(
+      `/anime/${id}/full`,
+      undefined,
+      { signal },
+    );
   },
 
-  getAnimeEpisodes(id: number) {
+  getAnimeEpisodes(id: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AnimeEpisodeItem[]>>(
       `/anime/${id}/episodes`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeCharacters(id: number) {
+  getAnimeCharacters(id: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AniListCharacterCollection>>(
       `/anime/${id}/characters`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeRecommendations(id: number) {
+  getAnimeRecommendations(id: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AniListRecommendationCollection>>(
       `/anime/${id}/recommendations`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeRelations(id: number) {
+  getAnimeRelations(id: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AniListMediaForSeasons>>(
       `/anime/${id}/relations`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeProductionStaff(id: number) {
+  getAnimeProductionStaff(id: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AniListProductionStaffCollection>>(
       `/anime/${id}/staff-credits`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeThemes(id: number) {
+  getAnimeThemes(malId: number, signal?: AbortSignal) {
     return requestWithRateLimit<ApiResponse<AniListAnimeThemes>>(
-      `/anime/${id}/themes`,
+      `/anime/${malId}/themes`,
+      undefined,
+      { signal },
     );
   },
 
-  getAnimeTags() {
+  getAnimeTags(signal?: AbortSignal) {
     return requestWithRateLimit<
       ApiResponse<Array<{ name: string; category?: string | null }>>
-    >("/tags/anime");
+    >("/tags/anime", undefined, { signal });
   },
 
-  getAnimeGenres() {
-    return requestWithRateLimit<ApiResponse<string[]>>("/genres/anime");
+  getAnimeGenres(signal?: AbortSignal) {
+    return requestWithRateLimit<ApiResponse<string[]>>(
+      "/genres/anime",
+      undefined,
+      { signal },
+    );
   },
 
-  exploreAnime(params: Record<string, string | number | string[] | undefined>) {
+  exploreAnime(
+    params: Record<string, string | number | string[] | undefined>,
+    signal?: AbortSignal,
+  ) {
     return requestWithRateLimit<
       ApiResponse<AniListMedia[]> & {
         pagination: {
@@ -239,6 +337,6 @@ export const anilistApi = {
           total: number;
         };
       }
-    >("/explore", params);
+    >("/explore", params, { signal });
   },
 };

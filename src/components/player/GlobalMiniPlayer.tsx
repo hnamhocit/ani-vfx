@@ -1,7 +1,8 @@
 "use client";
 
-import { PictureInPicture2, X } from "lucide-react";
+import { ExternalLink, PictureInPicture2, X } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useRef } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { useMiniPlayerStore } from "@/store/useMiniPlayerStore";
@@ -18,10 +19,8 @@ export function GlobalMiniPlayer() {
   const updateTime = useMiniPlayerStore((state) => state.updateTime);
   const clear = useMiniPlayerStore((state) => state.clear);
   const saveProgress = useUserStore((state) => state.saveProgress);
-  const setResumeTime = useWatchStore((state) => state.setResumeTime);
-  const setShowResumePrompt = useWatchStore(
-    (state) => state.setShowResumePrompt,
-  );
+  const markWatched = useUserStore((state) => state.markWatched);
+  const syncToAniList = useUserStore((state) => state.syncToAniList);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastUiSecond = useRef(-1);
   const lastPersistAt = useRef(0);
@@ -30,7 +29,7 @@ export function GlobalMiniPlayer() {
   const { t } = useI18n();
 
   const handleTimeUpdate = useCallback(
-    (time: number, duration: number) => {
+    (time: number, duration: number, flush = false) => {
       const activeSession = sessionRef.current;
       if (!activeSession) return;
       const second = Math.floor(time);
@@ -39,7 +38,7 @@ export function GlobalMiniPlayer() {
         updateTime(time);
       }
       const now = Date.now();
-      if (duration > 0 && now - lastPersistAt.current >= 10_000) {
+      if (duration > 0 && (flush || now - lastPersistAt.current >= 10_000)) {
         lastPersistAt.current = now;
         saveProgress(
           activeSession.animeId,
@@ -51,6 +50,22 @@ export function GlobalMiniPlayer() {
     },
     [saveProgress, updateTime],
   );
+
+  const handleEnded = useCallback(() => {
+    const activeSession = sessionRef.current;
+    if (!activeSession) return;
+    markWatched(activeSession.animeId, activeSession.episode);
+    if (syncToAniList) {
+      void fetch("/api/auth/anilist/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: activeSession.animeId,
+          progress: activeSession.episode,
+        }),
+      }).catch(() => {});
+    }
+  }, [markWatched, syncToAniList]);
 
   if (!session) return null;
 
@@ -69,23 +84,38 @@ export function GlobalMiniPlayer() {
     const duration = videoRef.current?.duration ?? 0;
     if (duration > 0)
       saveProgress(session.animeId, session.episode, time, duration);
-    setResumeTime(time);
-    setShowResumePrompt(true);
+    const watch = useWatchStore.getState();
+    // Only hand off timestamp if the active watch page matches this mini-player episode
+    if (
+      watch.animeId === session.animeId &&
+      watch.currentEpisode === session.episode
+    ) {
+      watch.setResumeTime(time);
+      watch.setPlayEpisodeOnLoad(true);
+      watch.setShowResumePrompt(true);
+    }
     clear();
   };
 
   return (
-    <aside className="fixed bottom-4 right-4 z-[80] w-[min(25rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-white/15 bg-[#10121a] shadow-2xl shadow-black/60">
+    <aside className="fixed bottom-4 right-4 z-[80] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-white/15 bg-[#10121a] shadow-2xl shadow-black/60">
       <div className="flex items-center gap-2 px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-200">
-          {session.title} · {t("Tập")} {session.episode}
-        </p>
+        <Link
+          href={`/anime/${session.animeId}/watch?ep=${session.episode}`}
+          className="group flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs font-semibold text-zinc-200 hover:text-violet-300"
+          title={`${session.title} · ${t("Tập")} ${session.episode}`}
+        >
+          <span className="truncate">
+            {session.title} · {t("Tập")} {session.episode}
+          </span>
+          <ExternalLink className="size-3 shrink-0 opacity-60 group-hover:opacity-100" />
+        </Link>
         <button
           type="button"
           onClick={() => void openPictureInPicture()}
           title={t("Mở cửa sổ PiP")}
           aria-label={t("Mở cửa sổ PiP")}
-          className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+          className="cursor-pointer rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
         >
           <PictureInPicture2 className="size-4" />
         </button>
@@ -94,7 +124,7 @@ export function GlobalMiniPlayer() {
           onClick={closePlayer}
           title={t("Đóng mini player")}
           aria-label={t("Đóng mini player")}
-          className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+          className="cursor-pointer rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
         >
           <X className="size-4" />
         </button>
@@ -108,7 +138,10 @@ export function GlobalMiniPlayer() {
           videoElementRef={videoRef}
           autoPlay
           startTime={session.currentTime}
+          disableSeekPreview
+          isMiniInstance
           onTimeUpdate={handleTimeUpdate}
+          onEnded={handleEnded}
         />
       </div>
     </aside>

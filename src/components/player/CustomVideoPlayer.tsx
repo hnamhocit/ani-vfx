@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmbedVideoPlayer } from "./EmbedVideoPlayer";
 import { PlayerControlsOverlay } from "./PlayerControlsOverlay";
 import { PlayerLoading } from "./PlayerLoading";
@@ -39,6 +39,9 @@ function HlsVideoPlayer({
   onNextEpisode,
   onMiniPlayer,
   isMiniPlayerActive,
+  skipSegments,
+  disableSeekPreview,
+  isMiniInstance,
   onTimeUpdate,
   onEnded,
   checkpoint,
@@ -48,6 +51,15 @@ function HlsVideoPlayer({
   const internalVideoRef = useRef<HTMLVideoElement | null>(null);
   const videoRef = videoElementRef ?? internalVideoRef;
   const pointerType = useRef("mouse");
+  const lastTouchTapRef = useRef<{
+    at: number;
+    side: "left" | "right" | "center";
+  }>({
+    at: 0,
+    side: "center",
+  });
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+  onTimeUpdateRef.current = onTimeUpdate;
 
   const {
     hasError,
@@ -94,8 +106,35 @@ function HlsVideoPlayer({
     isQualityMenuOpen,
     isDragging,
     isPreviewHover,
+    isMiniInstance,
+    onCloseQualityMenu: () => setIsQualityMenuOpen(false),
     setCurrentTime,
   });
+
+  // Flush playback progress when user closes tab or backgrounds mobile browser
+  useEffect(() => {
+    const flush = () => {
+      const video = videoRef.current;
+      if (
+        video &&
+        !video.ended &&
+        video.currentTime > 0 &&
+        Number.isFinite(video.duration) &&
+        video.duration > 0
+      ) {
+        onTimeUpdateRef.current?.(video.currentTime, video.duration, true);
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [videoRef]);
 
   const controlsVisible =
     showControls || isQualityMenuOpen || isDragging || isPreviewHover;
@@ -121,6 +160,16 @@ function HlsVideoPlayer({
       onPointerDown={(event) => {
         pointerType.current = event.pointerType;
       }}
+      onDoubleClick={(event) => {
+        if (
+          hasError ||
+          pointerType.current !== "mouse" ||
+          (event.target instanceof Element &&
+            event.target.closest("button, input, [role=slider]"))
+        )
+          return;
+        void toggleFullscreen();
+      }}
       onClick={(event) => {
         if (
           hasError ||
@@ -133,13 +182,30 @@ function HlsVideoPlayer({
           return;
         }
         if (pointerType.current === "touch" || pointerType.current === "pen") {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const ratio = (event.clientX - rect.left) / Math.max(1, rect.width);
+          const side =
+            ratio < 0.35 ? "left" : ratio > 0.65 ? "right" : "center";
+          const now = Date.now();
+          if (
+            side !== "center" &&
+            lastTouchTapRef.current.side === side &&
+            now - lastTouchTapRef.current.at < 300
+          ) {
+            lastTouchTapRef.current = { at: 0, side: "center" };
+            skipBy(side === "right" ? 10 : -10);
+            return;
+          }
+          lastTouchTapRef.current = { at: now, side };
           if (controlsVisible) hideControls();
           else revealControls();
         } else {
           togglePlay();
         }
       }}
-      className="relative box-border m-0 min-h-0 min-w-0 h-full w-full border-0 p-0 bg-black select-none overflow-hidden"
+      className={`relative box-border m-0 min-h-0 min-w-0 h-full w-full border-0 p-0 bg-black select-none overflow-hidden ${
+        !controlsVisible && isPlaying ? "cursor-none" : ""
+      }`}
     >
       <video
         ref={videoRef}
@@ -149,14 +215,14 @@ function HlsVideoPlayer({
         muted={isMuted}
         onLoadedMetadata={(e) => {
           const video = e.currentTarget;
-          const duration = Number.isFinite(video.duration) ? video.duration : 0;
-          setDuration(duration);
+          const dur = Number.isFinite(video.duration) ? video.duration : 0;
+          setDuration(dur);
+          video.playbackRate = playbackRate;
           const compatibleCheckpoint =
             checkpoint &&
-            Math.abs(duration - checkpoint.duration) <=
-              Math.max(5, duration * 0.03);
+            Math.abs(dur - checkpoint.duration) <= Math.max(5, dur * 0.03);
           const targetTime = compatibleCheckpoint ? checkpoint.time : startTime;
-          if (targetTime > 0 && targetTime < duration)
+          if (targetTime > 0 && targetTime < dur)
             video.currentTime = targetTime;
           if (checkpoint ? checkpoint.wasPlaying : autoPlay) {
             void video.play().catch(revealControls);
@@ -248,6 +314,8 @@ function HlsVideoPlayer({
             hasNextEpisode={hasNextEpisode}
             onMiniPlayer={onMiniPlayer}
             isMiniPlayerActive={isMiniPlayerActive}
+            skipSegments={skipSegments}
+            disableSeekPreview={disableSeekPreview}
             qualityLevels={qualityLevels}
             selectedQuality={selectedQuality}
             activeAutoHeight={activeAutoHeight}

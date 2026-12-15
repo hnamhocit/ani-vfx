@@ -1,8 +1,8 @@
 "use client";
 
 import { Star, Tv } from "lucide-react";
-import { useWatchStore } from "@/store/useWatchStore";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useWatchStore } from "@/store/useWatchStore";
 
 export function WatchInfoHeader() {
   const { t } = useI18n();

@@ -6,7 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { indexEpisodeProgress, useUserStore } from "@/store/useUserStore";
-import { getWatchAction } from "@/utils/watch-action";
+import {
+  getWatchAction,
+  translateWatchActionLabel,
+} from "@/utils/watch-action";
 
 export function WelcomeHeader() {
   const user = useUserStore((s) => s.user);
@@ -97,7 +100,7 @@ export function WelcomeHeader() {
 
             <div className="min-w-0 text-left">
               <p className="text-[11px] text-zinc-400 font-semibold">
-                {action.label}
+                {translateWatchActionLabel(action.label, t)}
               </p>
               <p className="text-xs sm:text-sm font-bold text-white truncate">
                 {latestAnime.titleEnglish || latestAnime.title}

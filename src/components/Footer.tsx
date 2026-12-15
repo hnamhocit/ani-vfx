@@ -2,8 +2,8 @@
 
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { homeCategoryHref } from "@/utils/home-categories";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { homeCategoryHref } from "@/utils/home-categories";
 
 export function Footer() {
   const { t } = useI18n();

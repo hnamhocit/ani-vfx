@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertCircle, ChevronLeft } from "lucide-react";
+import { AlertCircle, ChevronLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { DetailCharactersSection } from "@/components/detail/DetailCharactersSection";
 import { DetailEpisodesSection } from "@/components/detail/DetailEpisodesSection";
 import { DetailHeroSection } from "@/components/detail/DetailHeroSection";
@@ -15,7 +15,7 @@ import { DetailUpcomingScreen } from "@/components/detail/DetailUpcomingScreen";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { SeasonGrid } from "@/components/SeasonGrid";
-import { useAnimeAppStore } from "@/store/useAnimeAppStore";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { DetailStoreProvider, useDetailStore } from "@/store/useDetailStore";
 import type { AniListMedia } from "@/types/anilist";
 import { isAnimeUpcoming } from "@/utils/anime";
@@ -38,24 +38,26 @@ export function AnimeDetailClient({
 }
 
 function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
-  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
-
+  const { t } = useI18n();
   const anime = useDetailStore((s) => s.anime);
   const episodes = useDetailStore((s) => s.episodes);
   const relations = useDetailStore((s) => s.relations);
   const isLoading = useDetailStore((s) => s.isLoading);
   const error = useDetailStore((s) => s.error);
-
   const fetchDetailData = useDetailStore((s) => s.fetchDetailData);
-  const fetchEpisodes = useDetailStore((s) => s.fetchEpisodes);
+  const requestRef = useRef<AbortController | null>(null);
+
+  const loadDetail = useCallback(() => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    void fetchDetailData(id, initialAnime, controller.signal);
+  }, [id, initialAnime, fetchDetailData]);
 
   useEffect(() => {
-    fetchDetailData(id, addToHistory, initialAnime);
-  }, [id, initialAnime, addToHistory, fetchDetailData]);
-
-  useEffect(() => {
-    fetchEpisodes(id);
-  }, [id, fetchEpisodes]);
+    loadDetail();
+    return () => requestRef.current?.abort();
+  }, [loadDetail]);
 
   const upcoming = isAnimeUpcoming(anime, episodes.length);
   const seasonList = useMemo(
@@ -97,19 +99,31 @@ function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
             </div>
             <div>
               <h2 className="text-xl font-bold text-white mb-2">
-                Không tìm thấy thông tin
+                {t("Không tìm thấy thông tin")}
               </h2>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                {error || "Không có kết nối mạng hoặc anime không tồn tại."}
+                {error
+                  ? t(error)
+                  : t("Không có kết nối mạng hoặc anime không tồn tại.")}
               </p>
             </div>
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-purple-600/30"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Quay lại Khám phá
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={loadDetail}
+                className="inline-flex cursor-pointer items-center justify-center gap-2 px-5 py-3 bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white font-bold rounded-xl text-sm transition-all"
+              >
+                <RefreshCw className="w-4 h-4" />
+                {t("Thử lại")}
+              </button>
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-purple-600/30"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                {t("Quay lại Khám phá")}
+              </Link>
+            </div>
           </div>
         </main>
         <Footer />
@@ -133,6 +147,7 @@ function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
             mode="detail"
           />
           <DetailEpisodesSection />
+          <DetailRecommendationsSection />
           <DetailThemesSection />
           <DetailCharactersSection />
           <div className="space-y-10 sm:space-y-12">
@@ -140,7 +155,6 @@ function AnimeDetailContent({ id, initialAnime }: AnimeDetailClientProps) {
             <DetailMetadataSection />
           </div>
           <DetailPersonalNoteSection />
-          <DetailRecommendationsSection />
         </div>
       </main>
       <Footer />

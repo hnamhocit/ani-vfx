@@ -16,7 +16,7 @@ import { formatTime } from "@/utils/date-time";
 import { PlayerQualityMenu } from "./PlayerQualityMenu";
 import { PlayerScrubBar } from "./PlayerScrubBar";
 import { PlayerVolumeControl } from "./PlayerVolumeControl";
-import type { QualityOption } from "./types";
+import type { QualityOption, SkipSegment } from "./types";
 
 interface PlayerControlsOverlayProps {
   src: string;
@@ -37,6 +37,8 @@ interface PlayerControlsOverlayProps {
   hasNextEpisode?: boolean;
   onMiniPlayer?: () => void;
   isMiniPlayerActive?: boolean;
+  skipSegments?: SkipSegment[];
+  disableSeekPreview?: boolean;
   qualityLevels: QualityOption[];
   selectedQuality: number;
   activeAutoHeight: number | null;
@@ -77,6 +79,8 @@ export function PlayerControlsOverlay({
   hasNextEpisode,
   onMiniPlayer,
   isMiniPlayerActive,
+  skipSegments,
+  disableSeekPreview,
   qualityLevels,
   selectedQuality,
   activeAutoHeight,
@@ -182,6 +186,8 @@ export function PlayerControlsOverlay({
           buffered={buffered}
           isDragging={isDragging}
           dragTime={dragTime}
+          skipSegments={skipSegments}
+          disableSeekPreview={disableSeekPreview}
           onPreviewHover={onPreviewHover}
           onDragStart={onDragStart}
           onDragMove={onDragMove}

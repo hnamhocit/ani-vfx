@@ -23,7 +23,6 @@ export function AnimeCard({
     s.watchlist.some((item) => item.id === anime.id),
   );
   const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
-  const addToHistory = useAnimeAppStore((s) => s.addToHistory);
   const { t } = useI18n();
 
   const imageCandidates = [
@@ -53,8 +52,6 @@ export function AnimeCard({
   const episodes = anime.episodes;
   const year = anime.seasonYear;
 
-  const handleCardClick = () => addToHistory(anime);
-
   const handleBookmarkClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -66,30 +63,35 @@ export function AnimeCard({
   };
 
   return (
-    <Link
-      href={`/anime/${anime.id}`}
-      onClick={handleCardClick}
-      className={`group relative flex flex-col h-full rounded-2xl overflow-hidden bg-gradient-to-b from-[#151724] to-[#0e1018] border border-purple-500/25 ring-1 ring-white/10 hover:border-purple-400 hover:ring-2 hover:ring-purple-500/40 shadow-md shadow-black/50 md:shadow-xl md:shadow-black/85 md:hover:shadow-2xl md:hover:shadow-purple-600/30 md:hover:-translate-y-2.5 transition-[border-color,box-shadow,transform] duration-200 ease-out select-none cursor-pointer ${className}`}
+    <article
+      className={`group relative flex flex-col h-full rounded-2xl overflow-hidden bg-gradient-to-b from-[#151724] to-[#0e1018] border border-purple-500/25 ring-1 ring-white/10 hover:border-purple-400 hover:ring-2 hover:ring-purple-500/40 shadow-md shadow-black/50 md:shadow-xl md:shadow-black/85 md:hover:shadow-2xl md:hover:shadow-purple-600/30 md:hover:-translate-y-2.5 transition-[border-color,box-shadow,transform] duration-200 ease-out select-none ${className}`}
     >
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0a0b10] block shrink-0">
-        {!imgFailed ? (
-          <img
-            src={imgSrc}
-            alt={displayTitle}
-            referrerPolicy="no-referrer"
-            decoding="async"
-            onError={handleImgError}
-            className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-300 ease-out"
-            loading={priority ? "eager" : "lazy"}
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#1a1d2e] to-[#0e1017] flex flex-col items-center justify-center p-3 text-center">
-            <Film className="w-10 h-10 text-purple-400/70 mb-2" />
-            <span className="text-sm font-bold text-zinc-300 line-clamp-2">
-              {displayTitle}
-            </span>
-          </div>
-        )}
+        <Link
+          href={`/anime/${anime.id}`}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="block size-full"
+        >
+          {!imgFailed ? (
+            <img
+              src={imgSrc}
+              alt={displayTitle}
+              referrerPolicy="no-referrer"
+              decoding="async"
+              onError={handleImgError}
+              className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-300 ease-out"
+              loading={priority ? "eager" : "lazy"}
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-[#1a1d2e] to-[#0e1017] flex flex-col items-center justify-center p-3 text-center">
+              <Film className="w-10 h-10 text-purple-400/70 mb-2" />
+              <span className="text-sm font-bold text-zinc-300 line-clamp-2">
+                {displayTitle}
+              </span>
+            </div>
+          )}
+        </Link>
 
         <div className="absolute inset-0 bg-gradient-to-t from-[#0e1018] via-transparent to-transparent opacity-90 group-hover:opacity-40 transition-opacity pointer-events-none" />
 
@@ -112,13 +114,16 @@ export function AnimeCard({
         <button
           type="button"
           onClick={handleBookmarkClick}
-          className={`absolute bottom-3 right-3 z-20 p-2 sm:p-2.5 rounded-xl md:backdrop-blur-md transition-all shadow-lg cursor-pointer ${
+          aria-pressed={bookmarked}
+          className={`absolute bottom-3 right-3 z-20 p-2 sm:p-2.5 rounded-xl md:backdrop-blur-md transition-all shadow-lg cursor-pointer focus-visible:opacity-100 ${
             bookmarked
               ? "bg-[#7950f2] text-white shadow-purple-600/50 scale-100"
               : "bg-black/80 text-zinc-200 hover:text-white hover:bg-black/95 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 border border-white/20 hover:scale-105"
           }`}
-          title={bookmarked ? "Đã lưu vào danh sách" : "Thêm vào danh sách"}
-          aria-label="Lưu vào danh sách"
+          title={
+            bookmarked ? t("Đã lưu vào danh sách") : t("Thêm vào danh sách")
+          }
+          aria-label={bookmarked ? t("Bỏ lưu") : t("Lưu anime")}
         >
           {bookmarked ? (
             <Check className="w-4 h-4 text-emerald-300" />
@@ -132,7 +137,10 @@ export function AnimeCard({
         </div>
       </div>
 
-      <div className="p-2.5 sm:p-3.5 md:p-4 flex-1 flex flex-col justify-between">
+      <Link
+        href={`/anime/${anime.id}`}
+        className="p-2.5 sm:p-3.5 md:p-4 flex-1 flex flex-col justify-between cursor-pointer"
+      >
         <div>
           <div className="h-[2.4rem] sm:h-[2.85rem] md:h-[3.25rem] flex items-start overflow-hidden">
             <h3
@@ -164,8 +172,8 @@ export function AnimeCard({
           </span>
           <span className="text-purple-300 font-bold">{year || ""}</span>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </article>
   );
 }
 

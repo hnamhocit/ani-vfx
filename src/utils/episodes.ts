@@ -4,7 +4,9 @@ export function episodeNumber(label: string | null | undefined): number | null {
   if (typeof label !== "string") return null;
   const match = label
     ?.trim()
-    .match(/^(?:(?:episode|ep\.?|tập)\s+)?(\d+)(?=$|\s|[-:–—]|\.(?!\d))/i);
+    .match(
+      /^(?:(?:episode|ep\.?|e|tập|tap|t)\s*)?(\d+)(?=$|\s|[-:–—]|\.(?!\d))/i,
+    );
   const number = Number(match?.[1]);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
 }

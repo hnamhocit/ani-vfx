@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import type { AniListMedia } from "@/types/anilist";
 import type { InitialAnimeList } from "@/services/anilist-server";
+import type { AniListMedia } from "@/types/anilist";
 
 export function useHomeAnimeList(
   fetchList: () => Promise<{ data: AniListMedia[] }>,

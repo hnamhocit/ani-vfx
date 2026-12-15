@@ -28,7 +28,7 @@ export function DetailThemesSection() {
     const controller = new AbortController();
     setIsLoading(true);
     anilistApi
-      .getAnimeThemes(anime.idMal)
+      .getAnimeThemes(anime.idMal, controller.signal)
       .then((response) => {
         if (!controller.signal.aborted) setThemes(response.data);
       })

@@ -65,13 +65,20 @@ async function ChartsPageContent({
     Number.isInteger(requestedPage) && requestedPage > 0
       ? Math.min(requestedPage, category === "staff" ? 100 : 166)
       : 1;
+  const requestedYear = Number(get("year"));
+  const year =
+    Number.isInteger(requestedYear) &&
+    requestedYear >= 1940 &&
+    requestedYear <= 2100
+      ? requestedYear
+      : undefined;
   let initialData: ChartsResponse;
   try {
     initialData = await getAniListCharts({
       category,
       sort,
       page,
-      year: Number(get("year")) || undefined,
+      year,
       season: ["WINTER", "SPRING", "SUMMER", "FALL"].includes(
         get("season") ?? "",
       )

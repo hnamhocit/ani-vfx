@@ -8,6 +8,13 @@ interface TrailerModalState {
   embedUrl?: string | null;
 }
 
+export type WatchlistStatus =
+  | "watching"
+  | "plan_to_watch"
+  | "completed"
+  | "on_hold"
+  | "dropped";
+
 export interface SavedAnimeItem {
   id: number;
   title: string;
@@ -18,6 +25,7 @@ export interface SavedAnimeItem {
   year?: number | null;
   episodes?: number | null;
   releasedEpisodes?: number | null;
+  status?: WatchlistStatus;
   timestamp: number;
 }
 
@@ -42,7 +50,16 @@ const STORAGE_KEYS = {
   WATCHLIST: "anilist_watchlist_v1",
   HISTORY: "anilist_history_v1",
   PERSONAL_REVIEWS: "anilist_personal_reviews_v1",
+  RECENT_SEARCHES: "anilist_recent_searches_v1",
 };
+
+const VALID_STATUSES = new Set<WatchlistStatus>([
+  "watching",
+  "plan_to_watch",
+  "completed",
+  "on_hold",
+  "dropped",
+]);
 
 export interface PersonalAnimeReview {
   rating: number | null;
@@ -109,6 +126,7 @@ interface AnimeAppState {
   watchlist: SavedAnimeItem[];
   history: SavedAnimeItem[];
   personalReviews: Record<number, PersonalAnimeReview>;
+  recentSearches: string[];
   isHydrated: boolean;
 
   trailerModal: TrailerModalState;
@@ -116,12 +134,25 @@ interface AnimeAppState {
 
   hydrateFromStorage: () => void;
   isBookmarked: (id: number) => boolean;
-  toggleBookmark: (anime: AnimeInput | SavedAnimeItem) => void;
+  toggleBookmark: (
+    anime: AnimeInput | SavedAnimeItem,
+    status?: WatchlistStatus,
+  ) => void;
+  setWatchlistStatus: (id: number, status: WatchlistStatus) => void;
   removeFromWatchlist: (id: number) => void;
   addToHistory: (anime: AnimeInput | SavedAnimeItem) => void;
   setPersonalReview: (id: number, patch: Partial<PersonalAnimeReview>) => void;
   removeFromHistory: (id: number) => void;
   clearHistory: () => void;
+  restoreHistory: (items: SavedAnimeItem[]) => void;
+  addRecentSearch: (query: string) => void;
+  removeRecentSearch: (query: string) => void;
+  clearRecentSearches: () => void;
+  importLibraryData: (payload: {
+    watchlist?: SavedAnimeItem[];
+    history?: SavedAnimeItem[];
+    personalReviews?: Record<number, PersonalAnimeReview>;
+  }) => void;
   openTrailerModal: (
     title: string,
     youtubeId?: string | null,
@@ -137,6 +168,7 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
   watchlist: [],
   history: [],
   personalReviews: {},
+  recentSearches: [],
   isHydrated: false,
   trailerModal: { isOpen: false, title: "", youtubeId: null, embedUrl: null },
   isSearchModalOpen: false,
@@ -145,11 +177,22 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
     if (typeof window === "undefined" || get().isHydrated) return;
     migrateOldKeys();
     try {
+      const rawSearches: unknown = JSON.parse(
+        localStorage.getItem(STORAGE_KEYS.RECENT_SEARCHES) || "[]",
+      );
       set({
         watchlist: JSON.parse(
           localStorage.getItem(STORAGE_KEYS.WATCHLIST) || "[]",
         ),
         history: JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || "[]"),
+        recentSearches: Array.isArray(rawSearches)
+          ? rawSearches
+              .filter(
+                (s): s is string =>
+                  typeof s === "string" && s.trim().length > 0,
+              )
+              .slice(0, 8)
+          : [],
         personalReviews: Object.fromEntries(
           Object.entries(
             JSON.parse(
@@ -183,13 +226,23 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
 
   isBookmarked: (id) => get().watchlist.some((item) => item.id === id),
 
-  toggleBookmark: (anime) =>
+  toggleBookmark: (anime, status = "plan_to_watch") =>
     set((state) => {
-      const item = toSavedItem(anime);
+      const item = { ...toSavedItem(anime), status };
       const exists = state.watchlist.some((w) => w.id === item.id);
       const updated = exists
         ? state.watchlist.filter((w) => w.id !== item.id)
         : [item, ...state.watchlist.filter((w) => w.id !== item.id)];
+      persistStorage(STORAGE_KEYS.WATCHLIST, updated);
+      return { watchlist: updated };
+    }),
+
+  setWatchlistStatus: (id, status) =>
+    set((state) => {
+      if (!VALID_STATUSES.has(status)) return state;
+      const updated = state.watchlist.map((item) =>
+        item.id === id ? { ...item, status, timestamp: Date.now() } : item,
+      );
       persistStorage(STORAGE_KEYS.WATCHLIST, updated);
       return { watchlist: updated };
     }),
@@ -207,7 +260,7 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
       const updated = [
         item,
         ...state.history.filter((h) => h.id !== item.id),
-      ].slice(0, 30);
+      ].slice(0, 100);
       persistStorage(STORAGE_KEYS.HISTORY, updated);
       return { history: updated };
     }),
@@ -232,6 +285,84 @@ export const useAnimeAppStore = create<AnimeAppState>((set, get) => ({
     persistStorage(STORAGE_KEYS.HISTORY, []);
     set({ history: [] });
   },
+
+  restoreHistory: (items) => {
+    persistStorage(STORAGE_KEYS.HISTORY, items);
+    set({ history: items });
+  },
+
+  addRecentSearch: (raw) => {
+    const query = raw.trim();
+    if (query.length < 2) return;
+    set((state) => {
+      const updated = [
+        query,
+        ...state.recentSearches.filter(
+          (item) => item.toLowerCase() !== query.toLowerCase(),
+        ),
+      ].slice(0, 8);
+      persistStorage(STORAGE_KEYS.RECENT_SEARCHES, updated);
+      return { recentSearches: updated };
+    });
+  },
+
+  removeRecentSearch: (query) =>
+    set((state) => {
+      const updated = state.recentSearches.filter((item) => item !== query);
+      persistStorage(STORAGE_KEYS.RECENT_SEARCHES, updated);
+      return { recentSearches: updated };
+    }),
+
+  clearRecentSearches: () => {
+    persistStorage(STORAGE_KEYS.RECENT_SEARCHES, []);
+    set({ recentSearches: [] });
+  },
+
+  importLibraryData: (payload) =>
+    set((state) => {
+      const mergeItems = (
+        existing: SavedAnimeItem[],
+        incoming?: SavedAnimeItem[],
+        limit = 500,
+      ) => {
+        if (!Array.isArray(incoming)) return existing;
+        const map = new Map<number, SavedAnimeItem>();
+        for (const item of existing) map.set(item.id, item);
+        for (const item of incoming) {
+          if (!item || typeof item.id !== "number" || item.id <= 0) continue;
+          const prev = map.get(item.id);
+          if (!prev || (item.timestamp ?? 0) > (prev.timestamp ?? 0)) {
+            map.set(item.id, item);
+          }
+        }
+        return [...map.values()]
+          .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+          .slice(0, limit);
+      };
+
+      const watchlist = mergeItems(state.watchlist, payload.watchlist, 1000);
+      const history = mergeItems(state.history, payload.history, 100);
+      const personalReviews = { ...state.personalReviews };
+      if (payload.personalReviews && isRecord(payload.personalReviews)) {
+        for (const [rawId, val] of Object.entries(payload.personalReviews)) {
+          const id = Number(rawId);
+          if (!Number.isInteger(id) || id <= 0 || !isRecord(val)) continue;
+          personalReviews[id] = {
+            rating:
+              typeof val.rating === "number" &&
+              val.rating >= 1 &&
+              val.rating <= 10
+                ? Math.round(val.rating)
+                : null,
+            note: typeof val.note === "string" ? val.note.slice(0, 500) : "",
+          };
+        }
+      }
+      persistStorage(STORAGE_KEYS.WATCHLIST, watchlist);
+      persistStorage(STORAGE_KEYS.HISTORY, history);
+      persistStorage(STORAGE_KEYS.PERSONAL_REVIEWS, personalReviews);
+      return { watchlist, history, personalReviews };
+    }),
 
   openTrailerModal: (title, youtubeId = null, embedUrl = null) =>
     set({ trailerModal: { isOpen: true, title, youtubeId, embedUrl } }),

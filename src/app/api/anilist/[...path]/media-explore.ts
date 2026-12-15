@@ -30,7 +30,11 @@ function getNames(params: URLSearchParams, key: string, limit: number) {
 }
 
 export async function getExploreAnime(params: URLSearchParams) {
-  const page = Math.min(100, Math.max(1, Number(params.get("page") || 1)));
+  const rawPage = Number(params.get("page") || 1);
+  const page = Number.isFinite(rawPage)
+    ? Math.min(100, Math.max(1, Math.floor(rawPage)))
+    : 1;
+  const search = params.get("q")?.trim() || undefined;
   const yearValue = Number(params.get("year"));
   const season = params.get("season")?.toUpperCase();
   const format = params.get("format")?.toUpperCase();
@@ -46,18 +50,22 @@ export async function getExploreAnime(params: URLSearchParams) {
   const formats = format && FORMATS.has(format) ? [format] : undefined;
   const validStatus = status && STATUSES.has(status) ? status : undefined;
   const sort =
-    sortParam && SORTS.has(sortParam) ? [sortParam] : ["POPULARITY_DESC"];
+    sortParam && SORTS.has(sortParam)
+      ? [sortParam]
+      : search
+        ? ["SEARCH_MATCH"]
+        : ["POPULARITY_DESC"];
 
   const query = `
     query (
-      $page: Int, $perPage: Int, $genres: [String], $tags: [String],
+      $page: Int, $perPage: Int, $search: String, $genres: [String], $tags: [String],
       $year: Int, $season: MediaSeason, $formats: [MediaFormat],
       $status: MediaStatus, $sort: [MediaSort]
     ) {
       Page(page: $page, perPage: $perPage) {
         pageInfo { currentPage hasNextPage lastPage total }
         media(
-          type: ANIME, isAdult: false,
+          type: ANIME, isAdult: false, search: $search,
           genre_in: $genres, tag_in: $tags, seasonYear: $year,
           season: $season, format_in: $formats, status: $status, sort: $sort
         ) { ${MEDIA_CARD_FIELDS} }
@@ -77,6 +85,7 @@ export async function getExploreAnime(params: URLSearchParams) {
   }>(query, {
     page,
     perPage: 24,
+    search,
     genres: genres.length ? genres : undefined,
     tags: tags.length ? tags : undefined,
     year,
@@ -92,15 +101,22 @@ export async function getExploreAnime(params: URLSearchParams) {
       { status: 502 },
     );
   }
-  return NextResponse.json({
-    data: result.Page.media ?? [],
-    pagination: result.Page.pageInfo ?? {
-      currentPage: page,
-      hasNextPage: false,
-      lastPage: 1,
-      total: 0,
+  return NextResponse.json(
+    {
+      data: result.Page.media ?? [],
+      pagination: result.Page.pageInfo ?? {
+        currentPage: page,
+        hasNextPage: false,
+        lastPage: 1,
+        total: 0,
+      },
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    },
+  );
 }
 
 export async function getAnimeTags() {
@@ -117,9 +133,16 @@ export async function getAnimeTags() {
       { status: 502 },
     );
   }
-  return NextResponse.json({
-    data: result.MediaTagCollection.filter((tag) => !tag.isAdult).map(
-      ({ name, category }) => ({ name, category }),
-    ),
-  });
+  return NextResponse.json(
+    {
+      data: result.MediaTagCollection.filter((tag) => !tag.isAdult).map(
+        ({ name, category }) => ({ name, category }),
+      ),
+    },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+      },
+    },
+  );
 }

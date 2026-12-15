@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   ANILIST_TOKEN_COOKIE,
   AniListUnauthorizedError,
+  isValidOrigin,
   queryAniListAsUser,
 } from "@/services/anilist-oauth";
 
@@ -52,8 +53,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!isValidOrigin(request)) {
     return NextResponse.json(
       { error: "Invalid request origin" },
       { status: 403 },

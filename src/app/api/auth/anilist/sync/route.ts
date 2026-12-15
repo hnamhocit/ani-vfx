@@ -1,15 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
   ANILIST_TOKEN_COOKIE,
+  AniListUnauthorizedError,
+  isValidOrigin,
   queryAniListAsUser,
 } from "@/services/anilist-oauth";
 
-interface CurrentEntry {
-  Viewer: { id: number } | null;
-}
-
-interface CurrentMediaEntry {
-  MediaList: { progress: number; status: string } | null;
+interface MediaWithEntry {
+  Media: {
+    status?: string | null;
+    episodes?: number | null;
+    mediaListEntry?: {
+      id: number;
+      progress: number;
+      status: string;
+    } | null;
+  } | null;
 }
 
 interface SavedEntry {
@@ -17,8 +23,7 @@ interface SavedEntry {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!isValidOrigin(request)) {
     return NextResponse.json(
       { error: "Invalid request origin" },
       { status: 403 },
@@ -36,19 +41,15 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as {
     mediaId?: unknown;
     progress?: unknown;
-    totalEpisodes?: unknown;
   } | null;
   const mediaId = Number(body?.mediaId);
   const progress = Number(body?.progress);
-  const totalEpisodes = Number(body?.totalEpisodes);
   if (
     !Number.isSafeInteger(mediaId) ||
     mediaId <= 0 ||
     !Number.isSafeInteger(progress) ||
     progress <= 0 ||
-    progress > 500 ||
-    (body?.totalEpisodes != null &&
-      (!Number.isSafeInteger(totalEpisodes) || totalEpisodes <= 0))
+    progress > 5000
   ) {
     return NextResponse.json(
       { error: "Invalid progress data" },
@@ -57,28 +58,50 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const viewer = await queryAniListAsUser<CurrentEntry>(
+    // Single round-trip: Media.mediaListEntry returns null (HTTP 200) if not yet on user's list
+    const current = await queryAniListAsUser<MediaWithEntry>(
       token,
-      `query { Viewer { id } }`,
-    );
-    if (!viewer.Viewer) throw new Error("AniList viewer unavailable");
-    const current = await queryAniListAsUser<CurrentMediaEntry>(
-      token,
-      `query ($mediaId: Int, $userId: Int) {
-        MediaList(mediaId: $mediaId, userId: $userId, type: ANIME) { progress status }
+      `query ($mediaId: Int) {
+        Media(id: $mediaId, type: ANIME) {
+          status
+          episodes
+          mediaListEntry { id progress status }
+        }
       }`,
-      { mediaId, userId: viewer.Viewer.id },
+      { mediaId },
     );
 
-    const oldEntry = current.MediaList;
+    const media = current.Media;
+    if (!media) {
+      return NextResponse.json({ error: "Anime not found" }, { status: 404 });
+    }
+
+    const oldEntry = media.mediaListEntry ?? null;
     const nextProgress = Math.max(oldEntry?.progress ?? 0, progress);
-    const isComplete =
+    const totalSeriesEpisodes =
+      media.status === "FINISHED" &&
+      typeof media.episodes === "number" &&
+      media.episodes > 0
+        ? media.episodes
+        : null;
+
+    let nextStatus = "CURRENT";
+    if (oldEntry?.status === "REPEATING") {
+      nextStatus =
+        totalSeriesEpisodes && nextProgress >= totalSeriesEpisodes
+          ? "COMPLETED"
+          : "REPEATING";
+    } else if (
       oldEntry?.status === "COMPLETED" ||
-      (totalEpisodes > 0 && nextProgress >= totalEpisodes);
+      (totalSeriesEpisodes !== null && nextProgress >= totalSeriesEpisodes)
+    ) {
+      nextStatus = "COMPLETED";
+    }
+
     if (
       oldEntry &&
       oldEntry.progress >= nextProgress &&
-      oldEntry.status === (isComplete ? "COMPLETED" : "CURRENT")
+      oldEntry.status === nextStatus
     ) {
       return NextResponse.json({
         synced: true,
@@ -97,13 +120,22 @@ export async function POST(request: NextRequest) {
       {
         mediaId,
         progress: nextProgress,
-        status: isComplete ? "COMPLETED" : "CURRENT",
+        status: nextStatus,
       },
     );
-    if (!saved.SaveMediaListEntry)
+    if (!saved.SaveMediaListEntry) {
       throw new Error("AniList did not save progress");
+    }
     return NextResponse.json({ synced: true, entry: saved.SaveMediaListEntry });
-  } catch {
+  } catch (error) {
+    if (error instanceof AniListUnauthorizedError) {
+      const response = NextResponse.json(
+        { error: "AniList session expired" },
+        { status: 401 },
+      );
+      response.cookies.delete(ANILIST_TOKEN_COOKIE);
+      return response;
+    }
     return NextResponse.json(
       { error: "Could not sync progress with AniList" },
       { status: 502 },

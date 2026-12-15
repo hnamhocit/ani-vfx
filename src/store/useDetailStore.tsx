@@ -29,10 +29,9 @@ interface DetailState {
 
   fetchDetailData: (
     id: number,
-    addToHistory: (anime: AniListMedia) => void,
     initialAnime?: AniListMedia | null,
+    signal?: AbortSignal,
   ) => Promise<void>;
-  fetchEpisodes: (id: number) => Promise<void>;
   setEpisodeViewMode: (mode: "grid" | "list") => void;
   setEpisodeSearch: (query: string) => void;
 }
@@ -54,7 +53,7 @@ function createDetailStore(initialAnime: AniListMedia | null) {
     episodesLoading: true,
     error: null,
 
-    fetchDetailData: async (id, addToHistory, initialAnime) => {
+    fetchDetailData: async (id, initialAnime, signal) => {
       const seededAnime = initialAnime ?? null;
       set({
         animeId: id,
@@ -70,60 +69,31 @@ function createDetailStore(initialAnime: AniListMedia | null) {
         error: null,
       });
 
-      if (seededAnime) addToHistory(seededAnime);
-      const animeRequest = seededAnime
-        ? Promise.resolve({ data: seededAnime })
-        : anilistApi.getAnimeFull(id);
-
       try {
-        const [animeRes, charsRes, recsRes, relsRes, staffRes] =
-          await Promise.allSettled([
-            animeRequest,
-            anilistApi.getAnimeCharacters(id),
-            anilistApi.getAnimeRecommendations(id),
-            anilistApi.getAnimeRelations(id),
-            anilistApi.getAnimeProductionStaff(id),
-          ]);
+        const res = await anilistApi.getAnimeBundle(id, "detail", signal);
+        if (signal?.aborted || get().animeId !== id) return;
 
-        if (get().animeId !== id) return;
-
-        if (animeRes.status === "fulfilled" && animeRes.value.data) {
-          if (!seededAnime) addToHistory(animeRes.value.data);
-          set({ anime: animeRes.value.data });
-        } else if (!seededAnime) {
-          set({ error: "Không tìm thấy thông tin anime này." });
-        }
-
+        const bundle = res.data;
         set({
-          characters:
-            charsRes.status === "fulfilled" ? charsRes.value.data : null,
-          recommendations:
-            recsRes.status === "fulfilled" ? recsRes.value.data : null,
-          relations: relsRes.status === "fulfilled" ? relsRes.value.data : null,
-          productionStaff:
-            staffRes.status === "fulfilled" ? staffRes.value.data : null,
+          anime: bundle.anime ?? seededAnime,
+          episodes: bundle.episodes ?? [],
+          characters: bundle.characters ?? null,
+          recommendations: bundle.recommendations ?? null,
+          relations: bundle.relations ?? null,
+          productionStaff: bundle.productionStaff ?? null,
           isLoading: false,
+          episodesLoading: false,
+          error: null,
         });
       } catch {
-        if (get().animeId !== id) return;
+        if (signal?.aborted || get().animeId !== id) return;
         set({
           error: seededAnime
             ? null
-            : "Không có kết nối mạng. Vui lòng thử lại.",
+            : "Không có kết nối mạng hoặc AniList đang quá tải. Vui lòng thử lại.",
           isLoading: false,
+          episodesLoading: false,
         });
-      }
-    },
-
-    fetchEpisodes: async (id) => {
-      set({ episodesLoading: true });
-      try {
-        const res = await anilistApi.getAnimeEpisodes(id);
-        if (get().animeId !== id) return;
-        set({ episodes: res.data || [], episodesLoading: false });
-      } catch {
-        if (get().animeId !== id) return;
-        set({ episodesLoading: false });
       }
     },
 

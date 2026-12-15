@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import type { AniListMedia } from "@/types/anilist";
 import { queryAniList } from "./anilist-graphql";
 
@@ -32,63 +33,63 @@ const HOME_FEATURE_FIELDS = `
   genres
 `;
 
-function homeListQuery(fields: string) {
-  return `
-  query ($page: Int, $perPage: Int, $status: MediaStatus, $sort: [MediaSort]) {
-    Page(page: $page, perPage: $perPage) {
-      media(type: ANIME, isAdult: false, status: $status, sort: $sort) {
-        ${fields}
+const HOME_BUNDLE_QUERY = `
+  query {
+    season: Page(page: 1, perPage: 24) {
+      media(type: ANIME, isAdult: false, status: RELEASING, sort: [TRENDING_DESC, POPULARITY_DESC]) {
+        ${HOME_FEATURE_FIELDS}
+      }
+    }
+    popular: Page(page: 1, perPage: 20) {
+      media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC]) {
+        ${HOME_CARD_FIELDS}
+      }
+    }
+    upcoming: Page(page: 1, perPage: 20) {
+      media(type: ANIME, isAdult: false, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC]) {
+        ${HOME_CARD_FIELDS}
       }
     }
   }
 `;
-}
 
-async function getHomeList(
-  status: string | undefined,
-  sort: string[],
-  perPage: number,
-  errorMessage: string,
-  fields = HOME_CARD_FIELDS,
-): Promise<InitialAnimeList> {
-  try {
-    const result = await queryAniList<{
-      Page?: { media?: AniListMedia[] };
-    }>(homeListQuery(fields), { page: 1, perPage, status, sort });
-    if (result?.Page?.media) return { data: result.Page.media, error: null };
-  } catch {
-    // Keep each section available so a single provider error does not fail the page.
-  }
-  return { data: [], error: errorMessage };
+interface HomeBundleResponse {
+  season?: { media?: AniListMedia[] };
+  popular?: { media?: AniListMedia[] };
+  upcoming?: { media?: AniListMedia[] };
+  Page?: { media?: AniListMedia[] };
 }
 
 export async function getHomeAnimeLists(): Promise<HomeAnimeLists> {
-  const [season, featured, popular, upcoming] = await Promise.all([
-    getHomeList(
-      "RELEASING",
-      ["TRENDING_DESC", "POPULARITY_DESC"],
-      24,
-      "Không thể tải danh sách phim mùa này.",
-    ),
-    getHomeList(
-      "RELEASING",
-      ["TRENDING_DESC", "POPULARITY_DESC"],
-      5,
-      "Không thể tải anime nổi bật.",
-      HOME_FEATURE_FIELDS,
-    ),
-    getHomeList(
-      undefined,
-      ["POPULARITY_DESC"],
-      20,
-      "Không thể tải danh sách phim thịnh hành.",
-    ),
-    getHomeList(
-      "NOT_YET_RELEASED",
-      ["POPULARITY_DESC"],
-      20,
-      "Không thể tải danh sách phim sắp ra mắt.",
-    ),
-  ]);
-  return { season, featured, popular, upcoming };
+  "use cache";
+  cacheLife("minutes");
+
+  try {
+    const result = await queryAniList<HomeBundleResponse>(HOME_BUNDLE_QUERY);
+    const seasonList = result?.season?.media ?? result?.Page?.media;
+    const popularList = result?.popular?.media ?? result?.Page?.media;
+    const upcomingList = result?.upcoming?.media ?? result?.Page?.media;
+
+    return {
+      season: seasonList
+        ? { data: seasonList, error: null }
+        : { data: [], error: "Không thể tải danh sách phim mùa này." },
+      featured: seasonList
+        ? { data: seasonList.slice(0, 5), error: null }
+        : { data: [], error: "Không thể tải anime nổi bật." },
+      popular: popularList
+        ? { data: popularList, error: null }
+        : { data: [], error: "Không thể tải danh sách phim thịnh hành." },
+      upcoming: upcomingList
+        ? { data: upcomingList, error: null }
+        : { data: [], error: "Không thể tải danh sách phim sắp ra mắt." },
+    };
+  } catch {
+    return {
+      season: { data: [], error: "Không thể tải danh sách phim mùa này." },
+      featured: { data: [], error: "Không thể tải anime nổi bật." },
+      popular: { data: [], error: "Không thể tải danh sách phim thịnh hành." },
+      upcoming: { data: [], error: "Không thể tải danh sách phim sắp ra mắt." },
+    };
+  }
 }

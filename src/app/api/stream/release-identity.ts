@@ -9,6 +9,8 @@ export function normalizeTitle(title: string) {
     .replace(/[^\p{Letter}\p{Number}]+/gu, " ")
     .trim()
     .replace(/\b(\d+)(?:st|nd|rd|th) season\b/g, "season $1")
+    .replace(/\b(?:phan|mua)\s+0*(\d+)\b/g, "season $1")
+    .replace(/\bs0*(\d+)\b/g, "season $1")
     .replace(/\b(season|part|cour) 0+(\d+)\b/g, "$1 $2");
 }
 
@@ -28,7 +30,7 @@ export function matchesTitle(
 
 export function splitTitle(title: string) {
   const match = title.match(
-    /^(.*?)\s*[(\[]?\s*(?:part|cour)\s*\.?\s*(\d+)\s*[)\]]?\s*$/i,
+    /^(.*?)\s*[([\s]*?(?:part|cour)\s*\.?\s*(\d+)\s*[)\]]?\s*$/i,
   );
   return match?.[1]?.trim() && Number(match[2]) > 0
     ? { base: match[1].trim(), part: Number(match[2]) }

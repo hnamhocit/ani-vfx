@@ -2,21 +2,46 @@ import { useEffect, useRef, useState } from "react";
 import { formatTime } from "@/utils/date-time";
 import { useHlsEngine } from "./useHlsEngine";
 
+function isSaveDataEnabled(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const conn = (
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection;
+  return Boolean(conn?.saveData);
+}
+
 export function PlayerSeekPreview({
   src,
   time,
   percent,
+  disableVideoPreview = false,
 }: {
   src: string;
   time: number;
   percent: number;
+  disableVideoPreview?: boolean;
 }) {
   const [requestedTime, setRequestedTime] = useState<number | null>(null);
+  const lastUpdatedAt = useRef(0);
+  const saveData = isSaveDataEnabled();
+  const showVideo = !disableVideoPreview && !saveData;
 
   useEffect(() => {
-    const timer = setTimeout(() => setRequestedTime(time), 160);
+    if (!showVideo) return;
+    const now = Date.now();
+    const elapsed = now - lastUpdatedAt.current;
+    // Leading + trailing throttle so dragging continuously still updates frames
+    if (elapsed >= 220) {
+      lastUpdatedAt.current = now;
+      setRequestedTime(time);
+      return;
+    }
+    const timer = setTimeout(() => {
+      lastUpdatedAt.current = Date.now();
+      setRequestedTime(time);
+    }, 160);
     return () => clearTimeout(timer);
-  }, [time]);
+  }, [time, showVideo]);
 
   return (
     <div
@@ -26,7 +51,7 @@ export function PlayerSeekPreview({
         left: `clamp(min(5rem, 50%), ${percent}%, calc(100% - min(5rem, 50%)))`,
       }}
     >
-      {requestedTime !== null && (
+      {showVideo && requestedTime !== null && (
         <PreviewVideo src={src} time={requestedTime} cursorTime={time} />
       )}
       <span className="inline-block rounded border border-white/15 bg-black/90 px-2 py-0.5 font-mono text-[11px] font-bold text-white shadow-md">

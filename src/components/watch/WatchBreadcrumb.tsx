@@ -2,8 +2,8 @@
 
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useWatchStore } from "@/store/useWatchStore";
 import { useI18n } from "@/i18n/LocaleProvider";
+import { useWatchStore } from "@/store/useWatchStore";
 
 export function WatchBreadcrumb() {
   const { t } = useI18n();

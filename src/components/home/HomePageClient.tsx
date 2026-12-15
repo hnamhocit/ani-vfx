@@ -5,6 +5,7 @@ import { use, useEffect } from "react";
 import { AnimeRow } from "@/components/AnimeRow";
 import { Footer } from "@/components/Footer";
 import { HeroSection } from "@/components/HeroSection";
+import { ContinueWatchingRow } from "@/components/home/ContinueWatchingRow";
 import { useHomeAnimeList } from "@/components/home/useHomeAnimeList";
 import { Navbar } from "@/components/Navbar";
 import { WelcomeHeader } from "@/components/WelcomeHeader";
@@ -66,10 +67,16 @@ export function HomePageClient({
 
         <section aria-label={t("Phim nổi bật")}>
           <HeroSection
-            featuredList={initialLists.featured.data}
+            featuredList={
+              initialLists.featured.data.length > 0
+                ? initialLists.featured.data
+                : season.items.slice(0, 5)
+            }
             isLoading={season.isLoading}
           />
         </section>
+
+        <ContinueWatchingRow />
 
         <div className="space-y-6 sm:space-y-8 pt-1 sm:pt-2">
           <div id={homeCategoryId("now")} className="scroll-mt-20 perf-section">

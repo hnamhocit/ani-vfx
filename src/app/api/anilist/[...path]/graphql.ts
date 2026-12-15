@@ -1,4 +1,5 @@
 export {
+  AniListApiError,
   fetchMediaById,
   MEDIA_CARD_FIELDS,
   queryAniList,

@@ -16,8 +16,9 @@ export function EpisodeProgressBar({
       className={`bg-zinc-800 h-1 rounded-full overflow-hidden ${className}`}
     >
       <div
-        className={`h-full transition-all ${watched ? "bg-emerald-500" : "bg-purple-500"
-          }`}
+        className={`h-full transition-all ${
+          watched ? "bg-emerald-500" : "bg-purple-500"
+        }`}
         style={{
           width: `${Math.min(100, percentage)}%`,
         }}

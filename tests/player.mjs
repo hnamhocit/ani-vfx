@@ -123,7 +123,7 @@ try {
 
     await navigate(`${origin}/anime/1/watch?ep=1`);
     await wait(
-      button("Thử lại nguồn phát") + " != null",
+      `${button("Thử lại nguồn phát")} != null`,
       "Player did not render its recovery controls",
     );
     assert.ok(
@@ -157,7 +157,7 @@ try {
 
     await navigate(`${origin}/anime/1/watch?ep=1`);
     await wait(
-      button("Tua đến") + " != null",
+      `${button("Tua đến")} != null`,
       "Saved playback did not offer resume",
     );
     await ready();
@@ -451,7 +451,7 @@ try {
       true,
     );
     failStreamLookup = false;
-    await click(button("Thử lại"));
+    await click(button("Thử lại nguồn phát"));
     await ready();
   });
   console.log("Player regression checks passed");

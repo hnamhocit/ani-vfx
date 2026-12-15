@@ -22,8 +22,11 @@ export function Navbar() {
   const { locale, setLocale, t } = useI18n();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isLibraryActive = pathname === "/library";
-  const libraryCount = watchlist.length + history.length;
+  const isLibraryActive = pathname.startsWith("/library");
+  const libraryCount = new Set([
+    ...watchlist.map((i) => i.id),
+    ...history.map((i) => i.id),
+  ]).size;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-[#0b0c10]/95 md:bg-[#0b0c10]/85 md:backdrop-blur-xl select-none">
@@ -35,6 +38,8 @@ export function Navbar() {
           <img
             src="/icon.svg"
             alt="AniVFX Logo"
+            width={32}
+            height={32}
             className="w-7 h-7 sm:w-8 sm:h-8 object-contain group-hover:scale-105 transition-transform shrink-0"
           />
           <span className="font-heading font-extrabold text-base sm:text-xl tracking-tight text-white">
@@ -81,7 +86,7 @@ export function Navbar() {
             <Library className="w-4 h-4 text-purple-400 shrink-0" />
             <span className="hidden sm:inline">{t("Thư viện")}</span>
             {libraryCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-purple-500/30 text-purple-200 border border-purple-400/30">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/30 text-purple-200 border border-purple-400/30">
                 {libraryCount}
               </span>
             )}
@@ -92,7 +97,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setLocale(locale === "vi" ? "en" : "vi")}
-            className="hidden sm:inline-flex min-w-10 items-center justify-center rounded-lg px-2 py-1.5 text-xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
+            className="hidden sm:inline-flex cursor-pointer min-w-10 items-center justify-center rounded-lg px-2 py-1.5 text-xs font-bold text-zinc-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
             aria-label={
               locale === "vi" ? "Switch to English" : "Chuyển sang tiếng Việt"
             }

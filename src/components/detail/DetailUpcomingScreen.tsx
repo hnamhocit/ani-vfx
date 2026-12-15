@@ -1,13 +1,14 @@
 "use client";
 
-import { ChevronLeft, Clock3, Film, Play } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, Clock3, Film, Play } from "lucide-react";
 import Link from "next/link";
+import { DetailRecommendationsSection } from "@/components/detail/DetailRecommendationsSection";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { SeasonGrid } from "@/components/SeasonGrid";
+import { useI18n } from "@/i18n/LocaleProvider";
 import { useAnimeAppStore } from "@/store/useAnimeAppStore";
 import { useDetailStore } from "@/store/useDetailStore";
-import { useI18n } from "@/i18n/LocaleProvider";
 import type { AnimeSeasonItem } from "@/types/anilist";
 
 export function DetailUpcomingScreen({
@@ -17,8 +18,12 @@ export function DetailUpcomingScreen({
 }) {
   const { t } = useI18n();
   const openTrailerModal = useAnimeAppStore((s) => s.openTrailerModal);
+  const toggleBookmark = useAnimeAppStore((s) => s.toggleBookmark);
   const animeId = useDetailStore((s) => s.animeId);
   const anime = useDetailStore((s) => s.anime);
+  const bookmarked = useAnimeAppStore((s) =>
+    animeId ? s.watchlist.some((item) => item.id === animeId) : false,
+  );
   if (!anime || !animeId) return null;
 
   const displayTitle = anime.title?.english || anime.title?.romaji || "Unknown";
@@ -143,11 +148,31 @@ export function DetailUpcomingScreen({
               )}
 
               <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => toggleBookmark(anime, "plan_to_watch")}
+                  aria-pressed={bookmarked}
+                  className={`inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                    bookmarked
+                      ? "border-violet-400/50 bg-violet-600/25 text-violet-100"
+                      : "border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                  }`}
+                >
+                  {bookmarked ? (
+                    <Check className="size-4 text-emerald-300" />
+                  ) : (
+                    <Bookmark className="size-4" />
+                  )}
+                  {bookmarked
+                    ? t("Đã lưu vào danh sách")
+                    : t("Lưu để chờ chiếu")}
+                </button>
+
                 {trailerId && (
                   <button
                     type="button"
                     onClick={() => openTrailerModal(displayTitle, trailerId)}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-900/30 transition-colors hover:from-violet-500 hover:to-indigo-500"
+                    className="inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-900/30 transition-colors hover:from-violet-500 hover:to-indigo-500"
                   >
                     <Film className="size-4" />
                     {t("Phát Trailer chính thức")}
@@ -184,6 +209,7 @@ export function DetailUpcomingScreen({
         </section>
 
         <SeasonGrid seasonList={seasonList} currentAnimeId={animeId} />
+        <DetailRecommendationsSection />
       </main>
       <Footer />
     </div>

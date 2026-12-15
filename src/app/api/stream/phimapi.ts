@@ -1,4 +1,4 @@
-import type { StreamServer } from "@/types/stream";
+import type { StreamProvider, StreamServer } from "@/types/stream";
 import type { AnimeMeta } from "./anime-metadata";
 import {
   completeRangeStart,
@@ -11,6 +11,8 @@ import {
   releaseTitles,
 } from "./release-identity";
 import type { SplitRelease } from "./split-release";
+
+const IS_TEST = process.env.NODE_ENV === "test";
 
 interface PhimEpisodeData {
   name: string;
@@ -25,12 +27,57 @@ interface PhimServer {
 }
 
 interface PhimDetail {
+  slug: string;
   movieName: string;
   originName: string;
   year: number;
   type: string;
   episodeTotal: number;
   episodes: PhimServer[];
+}
+
+interface VnProviderConfig {
+  id: Extract<StreamProvider, "phimapi" | "ophim">;
+  baseUrl: string;
+  labelPrefix?: string;
+}
+
+const PHIMAPI_CONFIG: VnProviderConfig = {
+  id: "phimapi",
+  baseUrl: "https://phimapi.com",
+};
+
+const OPHIM_CONFIG: VnProviderConfig = {
+  id: "ophim",
+  baseUrl: "https://ophim1.com",
+  labelPrefix: "OPhim",
+};
+
+// Short in-memory slug cache so switching episodes on the same anime skips searching
+const matchedSlugCache = new Map<
+  string,
+  { slugs: string[]; expiresAt: number }
+>();
+const SLUG_CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_SLUG_CACHE = 300;
+
+function parseEpisodeTotal(raw: unknown): number {
+  const str = String(raw ?? "").trim();
+  if (!str) return 0;
+  // Matches "12/12", "Hoàn tất (12/12)", "Tập 12", "12 Tập", "12"
+  const fractionMatch = str.match(/\d+\s*\/\s*(\d+)/);
+  if (fractionMatch) return Number(fractionMatch[1]) || 0;
+  const numMatch = str.match(/(\d+)/);
+  return numMatch ? Number(numMatch[1]) || 0 : 0;
+}
+
+function isSafeHttpUrl(url: string | undefined | null): boolean {
+  if (!url) return false;
+  return /^https?:\/\//i.test(url.trim());
+}
+
+function isPureCjk(value: string): boolean {
+  return !/[a-zA-Z0-9]/.test(value);
 }
 
 async function mapWithConcurrency<T, R>(
@@ -52,29 +99,28 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-async function fetchPhimDetail(
+async function fetchCatalogDetail(
+  config: VnProviderConfig,
   slug: string,
+  revalidateSeconds: number,
   signal: AbortSignal,
 ): Promise<PhimDetail | null> {
   try {
-    const res = await fetch(`https://phimapi.com/phim/${slug}`, {
-      next: { revalidate: 1800 },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+    const res = await fetch(`${config.baseUrl}/phim/${slug}`, {
+      next: { revalidate: revalidateSeconds },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data.episodes) return null;
-
-    const totalStr = String(data.movie?.episode_total || "");
-    const parsedTotal =
-      Number(totalStr.match(/^\s*(?:\d+\s*\/\s*)?(\d+)/)?.[1]) || 0;
+    if (!Array.isArray(data.episodes)) return null;
 
     return {
+      slug,
       movieName: data.movie?.name || slug,
       originName: data.movie?.origin_name || "",
       year: Number(data.movie?.year) || 0,
       type: data.movie?.type || "",
-      episodeTotal: parsedTotal,
+      episodeTotal: parseEpisodeTotal(data.movie?.episode_total),
       episodes: data.episodes,
     };
   } catch {
@@ -127,35 +173,134 @@ function resolveProviderEpisode(
     index.size === 0 &&
     (count === 1 || meta.format === "MOVIE")
       ? server.server_data.find((item) =>
-          /^(full|hoàn tất)$/i.test(item.name.trim()),
+          /^(?:full(?:\s+(?:hd|vietsub|thuyết minh|lồng tiếng))?|hoàn tất|hd|1080p|720p)$/i.test(
+            item.name.trim(),
+          ),
         )
       : undefined);
   return entry ? { entry, priority: 2 } : null;
 }
 
-export async function getPhimApiStreams(
+function collectServersFromDetails(
+  config: VnProviderConfig,
+  details: Array<PhimDetail | null>,
+  meta: AnimeMeta,
+  split: SplitRelease | null,
+  targetEp: number,
+) {
+  const matchedCandidates: Array<{
+    score: number;
+    slug: string;
+    animeName: string;
+    servers: StreamServer[];
+  }> = [];
+
+  for (const detail of details) {
+    if (!detail) continue;
+
+    const servers: StreamServer[] = [];
+    let score = 0;
+
+    for (let serverIdx = 0; serverIdx < detail.episodes.length; serverIdx++) {
+      const server = detail.episodes[serverIdx];
+      const resolved = resolveProviderEpisode(
+        server,
+        detail,
+        meta,
+        split,
+        targetEp,
+      );
+      if (!resolved) continue;
+      const matched = resolved.entry;
+      const m3u8Url = isSafeHttpUrl(matched.link_m3u8)
+        ? matched.link_m3u8.trim()
+        : undefined;
+      const embedUrl = isSafeHttpUrl(matched.link_embed)
+        ? matched.link_embed.trim()
+        : "";
+      if (!m3u8Url && !embedUrl) continue;
+
+      score = Math.max(score, resolved.priority);
+
+      const rawName = server.server_name?.trim() || "Vietsub";
+      const displayName = config.labelPrefix
+        ? `${config.labelPrefix} · ${rawName}`
+        : rawName;
+
+      servers.push({
+        id: `${config.id}-${detail.slug}-${serverIdx}-${matched.slug}`,
+        serverName: displayName,
+        type: m3u8Url ? "m3u8" : "iframe",
+        embedUrl,
+        m3u8Url,
+        quality: "Full HD",
+        provider: config.id,
+      });
+    }
+
+    if (servers.length > 0) {
+      matchedCandidates.push({
+        score,
+        slug: detail.slug,
+        animeName: detail.movieName,
+        servers,
+      });
+    }
+  }
+
+  return matchedCandidates;
+}
+
+async function queryVnProvider(
+  config: VnProviderConfig,
   candidates: string[],
   targetEp: number,
   meta: AnimeMeta,
   split: SplitRelease | null,
   requestSignal?: AbortSignal,
 ): Promise<{ animeName: string; servers: StreamServer[] } | null> {
-  const deadline = AbortSignal.timeout(15_000);
+  const deadline = AbortSignal.timeout(14_000);
   const signal = requestSignal
     ? AbortSignal.any([requestSignal, deadline])
     : deadline;
-  const searchedSlugs = new Set<string>();
-  const matchedCandidates: Array<{
-    score: number;
-    animeName: string;
-    servers: StreamServer[];
-  }> = [];
 
-  for (const title of candidates) {
+  const revalidateSeconds = meta.status === "FINISHED" ? 1800 : 180;
+  const cacheKey = meta.id ? `${config.id}:${meta.id}` : null;
+
+  // Fast path: reuse verified slugs for this anime when switching episodes
+  if (!IS_TEST && cacheKey) {
+    const cached = matchedSlugCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt && cached.slugs.length > 0) {
+      const details = await mapWithConcurrency(cached.slugs, 3, (slug) =>
+        fetchCatalogDetail(config, slug, revalidateSeconds, signal),
+      );
+      const fastMatches = collectServersFromDetails(
+        config,
+        details,
+        meta,
+        split,
+        targetEp,
+      );
+      if (fastMatches.length > 0) {
+        return finalizeMatches(fastMatches);
+      }
+    }
+  }
+
+  const searchedSlugs = new Set<string>();
+  const matchedCandidates: ReturnType<typeof collectServersFromDetails> = [];
+
+  // Skip pure Japanese/CJK queries on Vietnamese catalogs
+  const searchableCandidates = candidates.filter((c) => !isPureCjk(c));
+  const queryList =
+    searchableCandidates.length > 0 ? searchableCandidates : candidates;
+
+  for (const title of queryList) {
     if (signal.aborted) break;
     try {
-      const searchUrl = `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(title)}&limit=10`;
+      const searchUrl = `${config.baseUrl}/v1/api/tim-kiem?keyword=${encodeURIComponent(title)}&limit=10`;
       const res = await fetch(searchUrl, {
+        next: { revalidate: 600 },
         signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
       });
       if (!res.ok) continue;
@@ -168,61 +313,21 @@ export async function getPhimApiStreams(
         return true;
       });
       const details = await mapWithConcurrency(items, 4, (item) =>
-        fetchPhimDetail(item.slug, signal),
+        fetchCatalogDetail(config, item.slug, revalidateSeconds, signal),
       );
 
-      for (const detail of details) {
-        if (!detail) continue;
+      matchedCandidates.push(
+        ...collectServersFromDetails(config, details, meta, split, targetEp),
+      );
 
-        const servers: StreamServer[] = [];
-        let score = 0;
-
-        for (const server of detail.episodes) {
-          const resolved = resolveProviderEpisode(
-            server,
-            detail,
-            meta,
-            split,
-            targetEp,
-          );
-          if (
-            !resolved ||
-            (!resolved.entry.link_embed && !resolved.entry.link_m3u8)
-          )
-            continue;
-          const matched = resolved.entry;
-          score = Math.max(score, resolved.priority);
-
-          const isVietsub =
-            server.server_name.toLowerCase().includes("vietsub") ||
-            !server.server_name.toLowerCase().includes("lồng tiếng");
-
-          servers.push({
-            id: `phimapi-${server.server_name}-${matched.slug}`,
-            serverName:
-              server.server_name || (isVietsub ? "Vietsub" : "Lồng Tiếng"),
-            type: "iframe",
-            embedUrl: matched.link_embed,
-            m3u8Url: matched.link_m3u8,
-            quality: "Full HD",
-            provider: "phimapi",
-          });
-        }
-
-        if (servers.length > 0) {
-          matchedCandidates.push({
-            score,
-            animeName: detail.movieName,
-            servers,
-          });
-        }
+      if (matchedCandidates.some((c) => c.score >= 2)) {
+        break;
       }
-
-      if (matchedCandidates.some((c) => c.score === 2)) {
+      if (split && matchedCandidates.some((c) => c.score >= 1)) {
         break;
       }
     } catch (error) {
-      console.warn("[stream.phimapi] Search failed", {
+      console.warn(`[stream.${config.id}] Search failed`, {
         id: meta.id,
         error: error instanceof Error ? error.name : "Unknown error",
       });
@@ -230,7 +335,7 @@ export async function getPhimApiStreams(
   }
 
   if (matchedCandidates.length === 0) {
-    console.warn("[stream.phimapi] No verified source", {
+    console.warn(`[stream.${config.id}] No verified source`, {
       id: meta.id,
       episode: targetEp,
       candidates: searchedSlugs.size,
@@ -238,9 +343,90 @@ export async function getPhimApiStreams(
     return null;
   }
 
+  const finalized = finalizeMatches(matchedCandidates);
+
+  if (!IS_TEST && cacheKey) {
+    const topScore = Math.max(...matchedCandidates.map((c) => c.score));
+    const slugs = [
+      ...new Set(
+        matchedCandidates
+          .filter((c) => c.score === topScore)
+          .map((c) => c.slug),
+      ),
+    ];
+    matchedSlugCache.set(cacheKey, {
+      slugs,
+      expiresAt: Date.now() + SLUG_CACHE_TTL_MS,
+    });
+    if (matchedSlugCache.size > MAX_SLUG_CACHE) {
+      const oldest = matchedSlugCache.keys().next().value;
+      if (oldest) matchedSlugCache.delete(oldest);
+    }
+  }
+
+  return finalized;
+}
+
+function finalizeMatches(
+  matchedCandidates: Array<{
+    score: number;
+    slug: string;
+    animeName: string;
+    servers: StreamServer[];
+  }>,
+): { animeName: string; servers: StreamServer[] } {
   matchedCandidates.sort((a, b) => b.score - a.score);
+  const topScore = matchedCandidates[0].score;
+  const seenUrls = new Set<string>();
+  const servers: StreamServer[] = [];
+
+  // Merge all top-scoring matched slugs (e.g., separate Vietsub & Dub entries on PhimAPI)
+  for (const candidate of matchedCandidates) {
+    if (candidate.score !== topScore) break;
+    for (const server of candidate.servers) {
+      const urlKey = server.m3u8Url || server.embedUrl;
+      if (seenUrls.has(urlKey)) continue;
+      seenUrls.add(urlKey);
+      servers.push(server);
+    }
+  }
+
   return {
     animeName: matchedCandidates[0].animeName,
-    servers: matchedCandidates[0].servers,
+    servers,
   };
+}
+
+export function getPhimApiStreams(
+  candidates: string[],
+  targetEp: number,
+  meta: AnimeMeta,
+  split: SplitRelease | null,
+  requestSignal?: AbortSignal,
+) {
+  return queryVnProvider(
+    PHIMAPI_CONFIG,
+    candidates,
+    targetEp,
+    meta,
+    split,
+    requestSignal,
+  );
+}
+
+export function getOPhimStreams(
+  candidates: string[],
+  targetEp: number,
+  meta: AnimeMeta,
+  split: SplitRelease | null,
+  requestSignal?: AbortSignal,
+) {
+  return queryVnProvider(
+    OPHIM_CONFIG,
+    candidates,
+    targetEp,
+    meta,
+    split,
+    requestSignal,
+  );
 }

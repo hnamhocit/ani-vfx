@@ -5,10 +5,17 @@ import {
   useRef,
   useState,
 } from "react";
+import { useUserStore } from "@/store/useUserStore";
 import { usePlayerVolume } from "./usePlayerVolume";
 
 const HIDE_DELAY_MS = 1800;
 const SEEK_STEP_SECONDS = 10;
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+interface WebkitFullscreenVideo extends HTMLVideoElement {
+  webkitEnterFullscreen?: () => void;
+  webkitExitFullscreen?: () => void;
+}
 
 export function usePlayerControls({
   videoRef,
@@ -18,6 +25,8 @@ export function usePlayerControls({
   isQualityMenuOpen,
   isDragging,
   isPreviewHover,
+  isMiniInstance,
+  onCloseQualityMenu,
   setCurrentTime,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -27,6 +36,8 @@ export function usePlayerControls({
   isQualityMenuOpen: boolean;
   isDragging: boolean;
   isPreviewHover: boolean;
+  isMiniInstance?: boolean;
+  onCloseQualityMenu?: () => void;
   setCurrentTime: (time: number) => void;
 }) {
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,10 +45,18 @@ export function usePlayerControls({
     null,
   );
   const { isMuted, volume, setVolume, toggleMute } = usePlayerVolume(videoRef);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const playbackRate = useUserStore((s) => s.playbackRate);
+  const setStoredPlaybackRate = useUserStore((s) => s.setPlaybackRate);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [seekFeedback, setSeekFeedback] = useState<string | null>(null);
+
+  const showTemporaryFeedback = useCallback((label: string) => {
+    setSeekFeedback(label);
+    if (seekFeedbackTimerRef.current)
+      clearTimeout(seekFeedbackTimerRef.current);
+    seekFeedbackTimerRef.current = setTimeout(() => setSeekFeedback(null), 650);
+  }, []);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current) {
@@ -78,6 +97,13 @@ export function usePlayerControls({
   }, [revealControls]);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (video && video.playbackRate !== playbackRate) {
+      video.playbackRate = playbackRate;
+    }
+  }, [playbackRate, videoRef]);
+
+  useEffect(() => {
     const onFsChange = () =>
       setIsFullscreen(
         document.fullscreenElement ===
@@ -111,16 +137,10 @@ export function usePlayerControls({
       );
       video.currentTime = nextTime;
       setCurrentTime(nextTime);
-      setSeekFeedback(delta > 0 ? `+${delta}s` : `${delta}s`);
-      if (seekFeedbackTimerRef.current)
-        clearTimeout(seekFeedbackTimerRef.current);
-      seekFeedbackTimerRef.current = setTimeout(
-        () => setSeekFeedback(null),
-        650,
-      );
+      showTemporaryFeedback(delta > 0 ? `+${delta}s` : `${delta}s`);
       revealControls();
     },
-    [videoRef, setCurrentTime, revealControls],
+    [videoRef, setCurrentTime, showTemporaryFeedback, revealControls],
   );
 
   const handleToggleMute = useCallback(() => {
@@ -128,19 +148,46 @@ export function usePlayerControls({
     revealControls();
   }, [toggleMute, revealControls]);
 
+  const handleVolumeChange = useCallback(
+    (nextVol: number) => {
+      setVolume(nextVol);
+      revealControls();
+    },
+    [setVolume, revealControls],
+  );
+
   const toggleFullscreen = useCallback(async () => {
     const container = fullscreenRef?.current ?? containerRef.current;
-    if (!container?.requestFullscreen) return;
-    if (!document.fullscreenElement) {
-      await container.requestFullscreen().catch(() => {});
-    } else {
-      await document.exitFullscreen().catch(() => {});
+    const video = videoRef.current as WebkitFullscreenVideo | null;
+    if (container?.requestFullscreen) {
+      if (!document.fullscreenElement) {
+        await container.requestFullscreen().catch(() => {});
+        try {
+          const orientation = screen.orientation as ScreenOrientation & {
+            lock?: (type: string) => Promise<void>;
+          };
+          if (window.matchMedia("(pointer: coarse)").matches) {
+            await orientation.lock?.("landscape");
+          }
+        } catch {
+          // Orientation lock is optional and unsupported on desktop/Safari.
+        }
+      } else {
+        await document.exitFullscreen().catch(() => {});
+      }
+    } else if (video?.webkitEnterFullscreen) {
+      // iOS Safari native video fullscreen fallback
+      try {
+        video.webkitEnterFullscreen();
+      } catch {
+        // Ignored
+      }
     }
     revealControls();
-  }, [containerRef, fullscreenRef, revealControls]);
+  }, [containerRef, fullscreenRef, videoRef, revealControls]);
 
   useEffect(() => {
-    if (hasError) return;
+    if (hasError || isMiniInstance) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const container = containerRef.current;
       const target = e.target instanceof Element ? e.target : null;
@@ -156,50 +203,88 @@ export function usePlayerControls({
       ) {
         return;
       }
+      if (e.key === "Escape" && isQualityMenuOpen) {
+        e.preventDefault();
+        onCloseQualityMenu?.();
+        return;
+      }
       const inside = container.contains(target);
       const { top, bottom } = container.getBoundingClientRect();
       if (!inside && (bottom <= 0 || top >= window.innerHeight)) return;
 
+      const lower = e.key.toLowerCase();
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         skipBy(-SEEK_STEP_SECONDS);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         skipBy(SEEK_STEP_SECONDS);
-      } else if (e.key === " " && inside && !target?.closest("button, a")) {
+      } else if (e.key === "ArrowUp" && inside) {
+        e.preventDefault();
+        const nextVol = Math.min(1, +(volume + 0.1).toFixed(2));
+        handleVolumeChange(nextVol);
+        showTemporaryFeedback(`${Math.round(nextVol * 100)}%`);
+      } else if (e.key === "ArrowDown" && inside) {
+        e.preventDefault();
+        const nextVol = Math.max(0, +(volume - 0.1).toFixed(2));
+        handleVolumeChange(nextVol);
+        showTemporaryFeedback(`${Math.round(nextVol * 100)}%`);
+      } else if (
+        (e.key === " " || lower === "k") &&
+        !target?.closest("button, a")
+      ) {
         e.preventDefault();
         togglePlay();
-      } else if (e.key.toLowerCase() === "m" && inside) {
+      } else if (lower === "m" && !target?.closest("button, a")) {
         e.preventDefault();
         handleToggleMute();
-      } else if (e.key.toLowerCase() === "f" && inside) {
+      } else if (lower === "f" && !target?.closest("button, a")) {
         e.preventDefault();
-        toggleFullscreen();
+        void toggleFullscreen();
+      } else if (
+        /^[0-9]$/.test(e.key) &&
+        !target?.closest("button, a") &&
+        videoRef.current &&
+        Number.isFinite(videoRef.current.duration) &&
+        videoRef.current.duration > 0
+      ) {
+        e.preventDefault();
+        const pct = Number(e.key) * 10;
+        const targetTime = (videoRef.current.duration * pct) / 100;
+        videoRef.current.currentTime = targetTime;
+        setCurrentTime(targetTime);
+        showTemporaryFeedback(`${pct}%`);
+        revealControls();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     hasError,
+    isMiniInstance,
+    isQualityMenuOpen,
+    onCloseQualityMenu,
     containerRef,
+    videoRef,
+    volume,
     skipBy,
     togglePlay,
     handleToggleMute,
+    handleVolumeChange,
     toggleFullscreen,
+    setCurrentTime,
+    showTemporaryFeedback,
+    revealControls,
   ]);
-
-  const handleVolumeChange = (volume: number) => {
-    setVolume(volume);
-    revealControls();
-  };
 
   const cyclePlaybackRate = () => {
     const video = videoRef.current;
-    if (!video) return;
-    const rates = [1, 1.25, 1.5, 2];
-    const nextRate = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
-    video.playbackRate = nextRate;
-    setPlaybackRate(nextRate);
+    const currentIndex = PLAYBACK_RATES.indexOf(playbackRate);
+    const nextRate =
+      PLAYBACK_RATES[(currentIndex + 1) % PLAYBACK_RATES.length] ?? 1;
+    if (video) video.playbackRate = nextRate;
+    setStoredPlaybackRate(nextRate);
+    showTemporaryFeedback(`${nextRate}x`);
     revealControls();
   };
 

@@ -21,6 +21,12 @@ import { WatchUpcomingPanel } from "./WatchUpcomingPanel";
 
 const PROGRESS_SAVE_INTERVAL_MS = 10_000;
 
+function skipLabel(type: string, t: (text: string) => string) {
+  if (type === "ed" || type === "mixed-ed") return t("Ending");
+  if (type === "recap") return t("Tóm tắt");
+  return t("Opening");
+}
+
 export function WatchPlayerSection({
   seasonList,
   source,
@@ -35,10 +41,11 @@ export function WatchPlayerSection({
   const { videoRef, checkpoint } = source;
   const [nearEndEpisode, setNearEndEpisode] = useState<number | null>(null);
   const [videoTime, setVideoTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const [skipSegments, setSkipSegments] = useState<
     Array<{ start: number; end: number; type: string }>
   >([]);
-  const [lightsOff, setLightsOff] = useState(false);
+  const [autoSkipNotice, setAutoSkipNotice] = useState<string | null>(null);
   const [syncFeedback, setSyncFeedback] = useState<"synced" | "failed" | null>(
     null,
   );
@@ -46,9 +53,13 @@ export function WatchPlayerSection({
   const lastUiSecond = useRef(-1);
   const skipSegmentsRef = useRef(skipSegments);
   skipSegmentsRef.current = skipSegments;
+  const autoSkippedKeysRef = useRef(new Set<string>());
+  const syncedEpisodeRef = useRef<string | null>(null);
   const lastSavedTime = useRef<{ key: string; at: number } | null>(null);
+
   const saveProgress = useUserStore((s) => s.saveProgress);
   const autoPlayNextEpisode = useUserStore((s) => s.autoPlayNextEpisode);
+  const autoSkipOpEd = useUserStore((s) => s.autoSkipOpEd);
   const markWatched = useUserStore((s) => s.markWatched);
   const syncToAniList = useUserStore((s) => s.syncToAniList);
 
@@ -66,6 +77,9 @@ export function WatchPlayerSection({
   const resumeTime = useWatchStore((s) => s.resumeTime);
   const showResumePrompt = useWatchStore((s) => s.showResumePrompt);
   const nextEpisodeCountdown = useWatchStore((s) => s.nextEpisodeCountdown);
+  const lightsOff = useWatchStore((s) => s.lightsOff);
+  const toggleLightsOff = useWatchStore((s) => s.toggleLightsOff);
+  const setLightsOff = useWatchStore((s) => s.setLightsOff);
   const miniSession = useMiniPlayerStore((s) => s.session);
   const clearMiniPlayer = useMiniPlayerStore((s) => s.clear);
   const activateMiniPlayer = useMiniPlayerStore((s) => s.activate);
@@ -84,13 +98,63 @@ export function WatchPlayerSection({
     : (getReleasedEpisodeCount(anime) ?? episodes.length);
   const watchReminder = useWatchReminder(videoRef);
 
+  // Reset per-episode ephemeral UI state on anime/episode switch
+  useEffect(() => {
+    if (!animeId || currentEpisode <= 0) return;
+    setVideoTime(0);
+    setVideoDuration(0);
+    setNearEndEpisode(null);
+    setSyncFeedback(null);
+    setAutoSkipNotice(null);
+    videoTimeRef.current = 0;
+    lastUiSecond.current = -1;
+    autoSkippedKeysRef.current.clear();
+  }, [animeId, currentEpisode]);
+
+  // Auto-dismiss transient toasts
+  useEffect(() => {
+    if (!syncFeedback) return;
+    const timer = setTimeout(() => setSyncFeedback(null), 4000);
+    return () => clearTimeout(timer);
+  }, [syncFeedback]);
+
+  useEffect(() => {
+    if (!autoSkipNotice) return;
+    const timer = setTimeout(() => setAutoSkipNotice(null), 2500);
+    return () => clearTimeout(timer);
+  }, [autoSkipNotice]);
+
+  // Trigger AniList sync safely at most once per episode
+  const syncEpisodeProgress = useCallback(
+    (targetAnimeId: number, targetEpisode: number) => {
+      if (!syncToAniList) return;
+      const syncKey = `${targetAnimeId}:${targetEpisode}`;
+      if (syncedEpisodeRef.current === syncKey) return;
+      syncedEpisodeRef.current = syncKey;
+      fetch("/api/auth/anilist/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mediaId: targetAnimeId,
+          progress: targetEpisode,
+        }),
+      })
+        .then((response) => setSyncFeedback(response.ok ? "synced" : "failed"))
+        .catch(() => setSyncFeedback("failed"));
+    },
+    [syncToAniList],
+  );
+
+  // Fetch AniSkip segments (re-queries with exact duration once known for accurate ED times)
   useEffect(() => {
     if (!anime?.idMal || playerMode !== "hls") {
       setSkipSegments([]);
       return;
     }
     const controller = new AbortController();
-    fetch(`/api/aniskip/${anime.idMal}/${currentEpisode}`, {
+    const durationQuery =
+      videoDuration > 0 ? `?duration=${Math.round(videoDuration)}` : "";
+    fetch(`/api/aniskip/${anime.idMal}/${currentEpisode}${durationQuery}`, {
       signal: controller.signal,
     })
       .then(async (response) => {
@@ -118,7 +182,20 @@ export function WatchPlayerSection({
         if (!controller.signal.aborted) setSkipSegments([]);
       });
     return () => controller.abort();
-  }, [anime?.idMal, currentEpisode, playerMode]);
+  }, [anime?.idMal, currentEpisode, playerMode, videoDuration]);
+
+  const jumpPastSegment = useCallback(
+    (segment: { start: number; end: number; type: string }) => {
+      const video = videoRef.current;
+      if (!video) return;
+      const maxTime =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? Math.max(0, video.duration - 0.1)
+          : segment.end;
+      video.currentTime = Math.min(segment.end, maxTime);
+    },
+    [videoRef],
+  );
 
   useEffect(() => {
     const handlePlayerShortcut = (event: KeyboardEvent) => {
@@ -154,13 +231,15 @@ export function WatchPlayerSection({
             videoTimeRef.current >= item.start &&
             videoTimeRef.current < item.end,
         );
-        if (segment && videoRef.current) {
+        if (segment) {
           event.preventDefault();
-          videoRef.current.currentTime = segment.end;
+          jumpPastSegment(segment);
         }
       } else if (key === "l") {
         event.preventDefault();
-        setLightsOff((value) => !value);
+        toggleLightsOff();
+      } else if (key === "escape" && lightsOff) {
+        setLightsOff(false);
       }
     };
     window.addEventListener("keydown", handlePlayerShortcut);
@@ -169,9 +248,12 @@ export function WatchPlayerSection({
     animeId,
     clearMiniPlayer,
     currentEpisode,
+    jumpPastSegment,
+    lightsOff,
     selectEpisode,
+    setLightsOff,
+    toggleLightsOff,
     totalEpisodes,
-    videoRef,
   ]);
 
   useEffect(() => {
@@ -226,12 +308,40 @@ export function WatchPlayerSection({
       setVideoTime(currTime);
     }
     if (duration <= 0 || !Number.isFinite(duration)) return;
+    if (Math.abs(duration - videoDuration) > 2) {
+      setVideoDuration(duration);
+    }
     if (
       useWatchStore.getState().animeId !== animeId ||
       useWatchStore.getState().currentEpisode !== currentEpisode
     )
       return;
-    setNearEndEpisode(currTime / duration >= 0.95 ? currentEpisode : null);
+
+    // Auto-skip OP/ED if enabled
+    if (autoSkipOpEd && skipSegmentsRef.current.length > 0) {
+      const hit = skipSegmentsRef.current.find(
+        (seg) => currTime >= seg.start && currTime < seg.end - 0.5,
+      );
+      if (hit) {
+        const segKey = `${hit.type}:${hit.start}`;
+        if (!autoSkippedKeysRef.current.has(segKey)) {
+          autoSkippedKeysRef.current.add(segKey);
+          jumpPastSegment(hit);
+          setAutoSkipNotice(
+            t("Đã bỏ qua {part}", { part: skipLabel(hit.type, t) }),
+          );
+        }
+      }
+    }
+
+    const ratio = currTime / duration;
+    setNearEndEpisode(ratio >= 0.95 ? currentEpisode : null);
+
+    // Sync to AniList automatically once viewer reaches 85% watched
+    if (ratio >= 0.85) {
+      syncEpisodeProgress(animeId, currentEpisode);
+    }
+
     if (currTime <= 0) return;
     if (videoRef.current) source.recordPosition(videoRef.current);
     const key = `${animeId}_${currentEpisode}`;
@@ -248,28 +358,23 @@ export function WatchPlayerSection({
 
   const handleVideoEnded = () => {
     markWatched(animeId, currentEpisode);
-    if (syncToAniList) {
-      setSyncFeedback(null);
-      fetch("/api/auth/anilist/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mediaId: animeId,
-          progress: currentEpisode,
-          totalEpisodes,
-        }),
-      })
-        .then((response) => setSyncFeedback(response.ok ? "synced" : "failed"))
-        .catch(() => setSyncFeedback("failed"));
-    }
+    syncEpisodeProgress(animeId, currentEpisode);
     if (hasNextEpisode && autoPlayNextEpisode) setNextEpisodeCountdown(5);
   };
 
   const handleResume = () => {
     const video = videoRef.current;
     if (!video) return;
-    video.currentTime = resumeTime;
-    video.play().catch(() => {});
+    if (video.readyState >= 1) {
+      video.currentTime = resumeTime;
+      video.play().catch(() => {});
+    } else {
+      const onLoaded = () => {
+        video.currentTime = resumeTime;
+        video.play().catch(() => {});
+      };
+      video.addEventListener("loadedmetadata", onLoaded, { once: true });
+    }
     setShowResumePrompt(false);
   };
 
@@ -283,15 +388,23 @@ export function WatchPlayerSection({
     setNextEpisodeCountdown(null);
   };
 
-  const currentSkip = skipSegments.find(
-    (segment) => videoTime >= segment.start && videoTime < segment.end,
-  );
+  const currentSkip =
+    !streamLoading && activeServer && !isTrailerMode && playerMode === "hls"
+      ? skipSegments.find(
+          (segment) => videoTime >= segment.start && videoTime < segment.end,
+        )
+      : undefined;
+
   const miniPlayerActive =
     miniSession?.animeId === animeId && miniSession.episode === currentEpisode;
+
   const resumeFromMini = () => {
     if (!miniSession) return;
-    useWatchStore.getState().setResumeTime(miniSession.currentTime);
-    useWatchStore.getState().setShowResumePrompt(true);
+    source.clearCheckpoint();
+    const watch = useWatchStore.getState();
+    watch.setResumeTime(miniSession.currentTime);
+    watch.setPlayEpisodeOnLoad(true);
+    watch.setShowResumePrompt(true);
     clearMiniPlayer();
   };
 
@@ -314,178 +427,189 @@ export function WatchPlayerSection({
   };
 
   return (
-    <div
-      ref={playerRef}
-      className={`group relative box-border min-w-0 aspect-video w-full scroll-mt-32 overflow-hidden bg-black fullscreen:h-full fullscreen:rounded-none ${lightsOff ? "z-[41]" : ""}`}
-    >
+    <>
       {lightsOff && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[39] bg-black/75"
+        <button
+          type="button"
+          aria-label={t("Bật lại đèn")}
+          onClick={() => setLightsOff(false)}
+          className="fixed inset-0 z-[39] cursor-default bg-black/80"
         />
       )}
-      {isUpcoming ? (
-        isTrailerMode && hasTrailer ? (
+      <div
+        ref={playerRef}
+        className={`group relative box-border min-w-0 aspect-video w-full scroll-mt-32 overflow-hidden bg-black fullscreen:h-full fullscreen:rounded-none ${lightsOff ? "z-[41]" : ""}`}
+      >
+        {isUpcoming ? (
+          isTrailerMode && hasTrailer ? (
+            <CustomVideoPlayer
+              youtubeId={trailerId}
+              title={`Trailer: ${displayTitle}`}
+              poster={bannerImage}
+            />
+          ) : (
+            <WatchUpcomingPanel
+              animeId={animeId}
+              displayTitle={displayTitle}
+              hasTrailer={hasTrailer}
+              nextAiringEpisode={anime.nextAiringEpisode}
+              startDate={anime.startDate}
+              previousSeason={previousSeason}
+              onPlayTrailer={source.toggleTrailerMode}
+            />
+          )
+        ) : streamLoading ? (
+          <PlayerLoading>
+            {t("Đang tìm nguồn phát cho tập")} {currentEpisode}…
+          </PlayerLoading>
+        ) : isTrailerMode && hasTrailer ? (
           <CustomVideoPlayer
             youtubeId={trailerId}
             title={`Trailer: ${displayTitle}`}
             poster={bannerImage}
           />
-        ) : (
-          <WatchUpcomingPanel
-            animeId={animeId}
-            displayTitle={displayTitle}
-            hasTrailer={hasTrailer}
-            nextAiringEpisode={anime.nextAiringEpisode}
-            startDate={anime.startDate}
-            previousSeason={previousSeason}
-            onPlayTrailer={source.enableTrailerMode}
-          />
-        )
-      ) : streamLoading ? (
-        <PlayerLoading>
-          {t("Đang tìm nguồn phát cho tập")} {currentEpisode}…
-        </PlayerLoading>
-      ) : activeServer ? (
-        playerMode === "hls" && activeServer.m3u8Url ? (
-          miniPlayerActive ? (
-            <div className="grid h-full place-items-center bg-zinc-950 p-6 text-center">
-              <div className="space-y-3">
-                <p className="text-sm font-semibold text-white">
-                  {t("Đang phát trong mini player")}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  {t("Video tiếp tục phát ở góc màn hình.")}
-                </p>
-                <button
-                  type="button"
-                  onClick={resumeFromMini}
-                  className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
-                >
-                  {t("Đưa video về trình phát")}
-                </button>
+        ) : activeServer ? (
+          playerMode === "hls" && activeServer.m3u8Url ? (
+            miniPlayerActive ? (
+              <div className="grid h-full place-items-center bg-zinc-950 p-6 text-center">
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-white">
+                    {t("Đang phát trong mini player")}
+                  </p>
+                  <p className="text-xs text-zinc-400">
+                    {t("Video tiếp tục phát ở góc màn hình.")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resumeFromMini}
+                    className="cursor-pointer rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+                  >
+                    {t("Đưa video về trình phát")}
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <CustomVideoPlayer
+                key={`${animeId}:${currentEpisode}:${activeServer.id}:${source.attempt}`}
+                src={activeServer.m3u8Url}
+                title={`Tập ${currentEpisode} - ${displayTitle}`}
+                poster={bannerImage}
+                videoElementRef={videoRef}
+                fullscreenRef={playerRef}
+                autoPlay={playEpisodeOnLoad}
+                startTime={
+                  playEpisodeOnLoad && showResumePrompt ? resumeTime : 0
+                }
+                skipSegments={skipSegments}
+                onTimeUpdate={handleVideoTimeUpdate}
+                onEnded={handleVideoEnded}
+                onMiniPlayer={
+                  miniPlayerActive ? undefined : () => void activateMini()
+                }
+                isMiniPlayerActive={miniPlayerActive}
+                hasPrevEpisode={currentEpisode > 1}
+                hasNextEpisode={hasNextEpisode}
+                onPrevEpisode={() => selectEpisode(currentEpisode - 1)}
+                onNextEpisode={handlePlayNextNow}
+                checkpoint={checkpoint}
+                errorFallback={
+                  <WatchSourceError
+                    alternatives={streamServers.filter(
+                      (server) => server.id !== activeServer.id,
+                    )}
+                    onRetry={source.retry}
+                    onSelectServer={source.selectServer}
+                    onEmbed={
+                      activeServer.embedUrl
+                        ? () => source.setPlayerMode("iframe")
+                        : undefined
+                    }
+                  />
+                }
+              />
+            )
           ) : (
             <CustomVideoPlayer
-              key={`${animeId}:${currentEpisode}:${activeServer.id}:${source.attempt}`}
-              src={activeServer.m3u8Url}
+              embedUrl={activeServer.embedUrl}
               title={`Tập ${currentEpisode} - ${displayTitle}`}
               poster={bannerImage}
-              videoElementRef={videoRef}
-              fullscreenRef={playerRef}
-              autoPlay={playEpisodeOnLoad}
-              startTime={playEpisodeOnLoad && showResumePrompt ? resumeTime : 0}
-              onTimeUpdate={handleVideoTimeUpdate}
-              onEnded={handleVideoEnded}
-              onMiniPlayer={miniPlayerActive ? undefined : () => void activateMini()}
-              isMiniPlayerActive={miniPlayerActive}
-              hasPrevEpisode={currentEpisode > 1}
-              hasNextEpisode={hasNextEpisode}
-              onPrevEpisode={() => selectEpisode(currentEpisode - 1)}
-              onNextEpisode={handlePlayNextNow}
-              checkpoint={checkpoint}
-              errorFallback={
-                <WatchSourceError
-                  alternatives={streamServers.filter(
-                    (server) => server.id !== activeServer.id,
-                  )}
-                  onRetry={source.retry}
-                  onSelectServer={source.selectServer}
-                  onEmbed={
-                    activeServer.embedUrl
-                      ? () => source.setPlayerMode("iframe")
-                      : undefined
-                  }
-                />
-              }
             />
           )
         ) : (
-          <CustomVideoPlayer
-            embedUrl={activeServer.embedUrl}
-            title={`Tập ${currentEpisode} - ${displayTitle}`}
-            poster={bannerImage}
+          <WatchUnavailablePanel
+            error={streamError}
+            links={anime.externalLinks ?? []}
+            onRetry={onRetryStream}
+            hasTrailer={hasTrailer}
+            onPlayTrailer={source.toggleTrailerMode}
           />
-        )
-      ) : isTrailerMode && hasTrailer ? (
-        <CustomVideoPlayer
-          youtubeId={trailerId}
-          title={`Trailer: ${displayTitle}`}
-          poster={bannerImage}
-        />
-      ) : (
-        <WatchUnavailablePanel
-          error={streamError}
-          links={anime.externalLinks ?? []}
-          onRetry={onRetryStream}
-          hasTrailer={hasTrailer}
-          onPlayTrailer={source.enableTrailerMode}
-        />
-      )}
+        )}
 
-      {currentSkip && !miniPlayerActive && (
-        <button
-          type="button"
-          onClick={() => {
-            if (videoRef.current)
-              videoRef.current.currentTime = currentSkip.end;
-          }}
-          className="absolute bottom-16 right-4 z-20 rounded-lg border border-white/20 bg-black/75 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-black"
-        >
-          {t("Bỏ qua {part}", {
-            part: currentSkip.type === "ed" ? t("Ending") : t("Opening"),
-          })}
-        </button>
-      )}
-      {syncFeedback && (
-        <output
-          className={`absolute left-3 top-3 z-20 rounded-md bg-black/70 px-2.5 py-1.5 text-xs ${syncFeedback === "synced" ? "text-emerald-300" : "text-amber-300"}`}
-        >
-          {t(
-            syncFeedback === "synced"
-              ? "Đã đồng bộ tiến độ AniList."
-              : "Không thể đồng bộ AniList; hãy kết nối lại trong thư viện.",
+        {currentSkip && !miniPlayerActive && (
+          <button
+            type="button"
+            onClick={() => jumpPastSegment(currentSkip)}
+            className="absolute bottom-20 right-4 z-20 cursor-pointer rounded-lg border border-white/20 bg-black/80 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-black"
+          >
+            {t("Bỏ qua {part}", {
+              part: skipLabel(currentSkip.type, t),
+            })}
+          </button>
+        )}
+        {autoSkipNotice && (
+          <output className="pointer-events-none absolute left-3 top-3 z-20 rounded-md bg-black/75 px-2.5 py-1.5 text-xs font-medium text-amber-200">
+            {autoSkipNotice}
+          </output>
+        )}
+        {syncFeedback && (
+          <output
+            className={`pointer-events-none absolute left-3 top-3 z-20 rounded-md bg-black/75 px-2.5 py-1.5 text-xs ${syncFeedback === "synced" ? "text-emerald-300" : "text-amber-300"}`}
+          >
+            {t(
+              syncFeedback === "synced"
+                ? "Đã đồng bộ tiến độ AniList."
+                : "Không thể đồng bộ AniList; hãy kết nối lại trong thư viện.",
+            )}
+          </output>
+        )}
+
+        {activeServer &&
+          playerMode === "hls" &&
+          !streamLoading &&
+          !checkpoint &&
+          !playEpisodeOnLoad &&
+          showResumePrompt &&
+          resumeTime > 0 && (
+            <WatchResumePrompt
+              resumeTime={resumeTime}
+              onResume={handleResume}
+              onDismiss={() => setShowResumePrompt(false)}
+            />
           )}
-        </output>
-      )}
-
-      {activeServer &&
-        playerMode === "hls" &&
-        !streamLoading &&
-        !checkpoint &&
-        !playEpisodeOnLoad &&
-        showResumePrompt &&
-        resumeTime > 0 && (
-          <WatchResumePrompt
-            resumeTime={resumeTime}
-            onResume={handleResume}
-            onDismiss={() => setShowResumePrompt(false)}
-          />
-        )}
-      {hasNextEpisode &&
-        nearEndEpisode === currentEpisode &&
-        !streamLoading &&
-        activeServer &&
-        playerMode === "hls" &&
-        nextEpisodeCountdown === null && (
-          <WatchNextEpisodeHint
-            episode={currentEpisode + 1}
-            autoPlay={autoPlayNextEpisode}
+        {hasNextEpisode &&
+          nearEndEpisode === currentEpisode &&
+          !streamLoading &&
+          activeServer &&
+          playerMode === "hls" &&
+          nextEpisodeCountdown === null && (
+            <WatchNextEpisodeHint
+              episode={currentEpisode + 1}
+              autoPlay={autoPlayNextEpisode}
+              onPlayNext={handlePlayNextNow}
+            />
+          )}
+        {nextEpisodeCountdown !== null && (
+          <WatchNextEpisodePrompt
+            seconds={nextEpisodeCountdown}
+            displayTitle={displayTitle}
+            currentEpisode={currentEpisode}
             onPlayNext={handlePlayNextNow}
+            onCancel={() => setNextEpisodeCountdown(null)}
+            onReplay={handleReplayEpisode}
           />
         )}
-      {nextEpisodeCountdown !== null && (
-        <WatchNextEpisodePrompt
-          seconds={nextEpisodeCountdown}
-          displayTitle={displayTitle}
-          currentEpisode={currentEpisode}
-          onPlayNext={handlePlayNextNow}
-          onCancel={() => setNextEpisodeCountdown(null)}
-          onReplay={handleReplayEpisode}
-        />
-      )}
-      {watchReminder !== null && <WatchReminder minutes={watchReminder} />}
-    </div>
+        {watchReminder !== null && <WatchReminder minutes={watchReminder} />}
+      </div>
+    </>
   );
 }

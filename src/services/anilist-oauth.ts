@@ -1,4 +1,4 @@
-import "server-only";
+import type { NextRequest } from "next/server";
 
 export const ANILIST_TOKEN_COOKIE = "ani-vfx-anilist-token";
 export const ANILIST_STATE_COOKIE = "ani-vfx-anilist-oauth-state";
@@ -9,6 +9,41 @@ export class AniListUnauthorizedError extends Error {
     super("AniList token is unauthorized");
     this.name = "AniListUnauthorizedError";
   }
+}
+
+export function getRequestOrigin(request: NextRequest): string {
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  if (forwardedHost) {
+    const proto =
+      forwardedProto === "https" || forwardedProto === "http"
+        ? forwardedProto
+        : request.nextUrl.protocol.replace(/:$/, "");
+    return `${proto}://${forwardedHost}`;
+  }
+  return request.nextUrl.origin;
+}
+
+export function isSecureRequest(request: NextRequest): boolean {
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  if (forwardedProto) return forwardedProto === "https";
+  return request.nextUrl.protocol === "https:";
+}
+
+export function isValidOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const expected = getRequestOrigin(request);
+  return origin === expected || origin === request.nextUrl.origin;
 }
 
 export function getAniListRedirectUri(origin: string) {
@@ -33,7 +68,8 @@ export async function queryAniListAsUser<T>(
   });
 
   if (response.status === 401) throw new AniListUnauthorizedError();
-  if (!response.ok) throw new Error("AniList request failed");
+  if (!response.ok)
+    throw new Error(`AniList request failed (${response.status})`);
   const payload = (await response.json()) as {
     data?: T | null;
     errors?: unknown[];

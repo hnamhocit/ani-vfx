@@ -80,9 +80,9 @@ export async function getConsumetStreams(
     return [
       {
         id: `consumet-gogo-${epObj.id}`,
-        serverName: "Consumet (GogoAnime Engsub)",
-        type: "iframe",
-        embedUrl: watchData.headers?.Referer || m3u8Source.url,
+        serverName: "Consumet (Engsub)",
+        type: "m3u8",
+        embedUrl: "",
         m3u8Url: m3u8Source.url,
         quality: m3u8Source.quality || "720p/1080p",
         provider: "consumet",

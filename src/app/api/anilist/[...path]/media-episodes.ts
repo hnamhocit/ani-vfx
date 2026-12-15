@@ -1,40 +1,21 @@
 import { NextResponse } from "next/server";
 import { type AnimeReleaseInfo, getReleasedEpisodeCount } from "@/utils/anime";
 import {
+  type AnimeEpisodeItem,
   contiguousEpisodeCount,
   episodeNumber,
   listAnimeEpisodes,
 } from "@/utils/episodes";
 import { queryAniList } from "./graphql";
 
-interface EpisodeMedia extends AnimeReleaseInfo {
+export interface EpisodeMedia extends AnimeReleaseInfo {
   streamingEpisodes?: Array<{ title?: string | null } | null> | null;
 }
 
-export async function getEpisodes(id: number) {
-  const result = await queryAniList<{ Media?: EpisodeMedia | null }>(
-    `
-    query ($id: Int) {
-      Media(id: $id, type: ANIME) {
-        status
-        episodes
-        nextAiringEpisode { episode }
-        streamingEpisodes { title }
-      }
-    }
-  `,
-    { id },
-  );
-
-  if (!result?.Media) {
-    console.warn("[anilist.episodes] Missing media", { id });
-    return NextResponse.json(
-      { error: "Episode metadata unavailable" },
-      { status: result ? 404 : 502 },
-    );
-  }
-
-  const media = result.Media;
+export function buildEpisodesFromMedia(
+  id: number,
+  media: EpisodeMedia,
+): AnimeEpisodeItem[] {
   const released = getReleasedEpisodeCount(media);
   const numbers = (media.streamingEpisodes ?? [])
     .map((entry) => episodeNumber(entry?.title))
@@ -72,17 +53,54 @@ export async function getEpisodes(id: number) {
     );
   }
   // Streaming titles can belong to another season; only their numbering is a fallback.
-  const data = listAnimeEpisodes({
+  return listAnimeEpisodes({
     status: "FINISHED",
     episodes: released ?? fallback,
   });
-  return NextResponse.json({
-    data,
-    pagination: {
-      last_visible_page: 1,
-      has_next_page: false,
-      current_page: 1,
-      items: { count: data.length, total: data.length, per_page: data.length },
+}
+
+export async function getEpisodes(id: number) {
+  const result = await queryAniList<{ Media?: EpisodeMedia | null }>(
+    `
+    query ($id: Int) {
+      Media(id: $id, type: ANIME) {
+        status
+        episodes
+        nextAiringEpisode { episode }
+        streamingEpisodes { title }
+      }
+    }
+  `,
+    { id },
+  );
+
+  if (!result?.Media) {
+    console.warn("[anilist.episodes] Missing media", { id });
+    return NextResponse.json(
+      { error: "Episode metadata unavailable" },
+      { status: 404 },
+    );
+  }
+
+  const data = buildEpisodesFromMedia(id, result.Media);
+  return NextResponse.json(
+    {
+      data,
+      pagination: {
+        last_visible_page: 1,
+        has_next_page: false,
+        current_page: 1,
+        items: {
+          count: data.length,
+          total: data.length,
+          per_page: data.length,
+        },
+      },
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    },
+  );
 }

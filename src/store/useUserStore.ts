@@ -83,6 +83,12 @@ interface UserState {
   watchProgress: Record<string, EpisodeProgress>;
   autoPlayNextEpisode: boolean;
   setAutoPlayNextEpisode: (enabled: boolean) => void;
+  autoSkipOpEd: boolean;
+  setAutoSkipOpEd: (enabled: boolean) => void;
+  playbackRate: number;
+  setPlaybackRate: (rate: number) => void;
+  preferredServerName: string | null;
+  setPreferredServerName: (name: string | null) => void;
   syncToAniList: boolean;
   setSyncToAniList: (enabled: boolean) => void;
 
@@ -102,6 +108,9 @@ interface UserState {
   ) => void;
   getProgress: (animeId: number, epNumber: number) => EpisodeProgress | null;
   markWatched: (animeId: number, epNumber: number) => void;
+  unmarkWatched: (animeId: number, epNumber: number) => void;
+  clearAnimeProgress: (animeId: number) => void;
+  mergeWatchProgress: (incoming: Record<string, EpisodeProgress>) => void;
   isWatched: (animeId: number, epNumber: number) => boolean;
   getWatchedEpisodesForAnime: (animeId: number) => number[];
 }
@@ -192,6 +201,16 @@ export const useUserStore = create<UserState>()(
       autoPlayNextEpisode: true,
       setAutoPlayNextEpisode: (enabled) =>
         set({ autoPlayNextEpisode: enabled }),
+      autoSkipOpEd: false,
+      setAutoSkipOpEd: (enabled) => set({ autoSkipOpEd: enabled }),
+      playbackRate: 1,
+      setPlaybackRate: (rate) => {
+        const clamped = Math.min(2, Math.max(0.5, rate));
+        set({ playbackRate: clamped });
+      },
+      preferredServerName: null,
+      setPreferredServerName: (preferredServerName) =>
+        set({ preferredServerName }),
       syncToAniList: false,
       setSyncToAniList: (enabled) => set({ syncToAniList: enabled }),
 
@@ -345,6 +364,51 @@ export const useUserStore = create<UserState>()(
         }));
       },
 
+      unmarkWatched: (animeId: number, epNumber: number) => {
+        const key = `${animeId}_${epNumber}`;
+        set((state) => {
+          if (!(key in state.watchProgress)) return state;
+          const next = { ...state.watchProgress };
+          delete next[key];
+          return { watchProgress: next };
+        });
+      },
+
+      clearAnimeProgress: (animeId: number) => {
+        const prefix = `${animeId}_`;
+        set((state) => {
+          const next: Record<string, EpisodeProgress> = {};
+          let changed = false;
+          for (const [key, value] of Object.entries(state.watchProgress)) {
+            if (key.startsWith(prefix)) {
+              changed = true;
+            } else {
+              next[key] = value;
+            }
+          }
+          return changed ? { watchProgress: next } : state;
+        });
+      },
+
+      mergeWatchProgress: (incoming: Record<string, EpisodeProgress>) => {
+        set((state) => {
+          const merged = { ...state.watchProgress };
+          for (const [key, value] of Object.entries(incoming)) {
+            if (
+              !value ||
+              typeof value.updatedAt !== "number" ||
+              typeof value.percentage !== "number"
+            )
+              continue;
+            const current = merged[key];
+            if (!current || value.updatedAt > current.updatedAt) {
+              merged[key] = value;
+            }
+          }
+          return { watchProgress: retainRecentProgress(merged) };
+        });
+      },
+
       getWatchedEpisodesForAnime: (animeId: number) => {
         const prefix = `${animeId}_`;
         const result: number[] = [];
@@ -362,7 +426,7 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: "ani-vfx-user-storage",
-      version: 2,
+      version: 3,
       migrate: (persistedState) => {
         const state = persistedState as Partial<UserState>;
         return {
@@ -370,6 +434,10 @@ export const useUserStore = create<UserState>()(
           isAuthenticated: false,
           watchProgress: retainRecentProgress(state.watchProgress ?? {}),
           autoPlayNextEpisode: state.autoPlayNextEpisode ?? true,
+          autoSkipOpEd: state.autoSkipOpEd ?? false,
+          playbackRate:
+            typeof state.playbackRate === "number" ? state.playbackRate : 1,
+          preferredServerName: state.preferredServerName ?? null,
           syncToAniList: state.syncToAniList ?? false,
         };
       },
@@ -378,6 +446,9 @@ export const useUserStore = create<UserState>()(
         isAuthenticated: state.isAuthenticated,
         watchProgress: state.watchProgress,
         autoPlayNextEpisode: state.autoPlayNextEpisode,
+        autoSkipOpEd: state.autoSkipOpEd,
+        playbackRate: state.playbackRate,
+        preferredServerName: state.preferredServerName,
         syncToAniList: state.syncToAniList,
       }),
     },

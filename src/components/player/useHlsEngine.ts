@@ -8,6 +8,9 @@ import {
 } from "react";
 import type { QualityOption } from "./types";
 
+const MAX_NETWORK_RETRIES = 2;
+const MAX_MEDIA_RETRIES = 2;
+
 export function useHlsEngine(
   videoRef: RefObject<HTMLVideoElement | null>,
   src?: string,
@@ -24,12 +27,19 @@ export function useHlsEngine(
     const video = videoRef.current;
     if (!video || !src) return;
 
+    setHasError(false);
+    let networkRetries = 0;
+    let mediaRetries = 0;
+
     if (Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: previewStartTime === undefined,
+        lowLatencyMode: false,
         ...(previewStartTime === undefined
-          ? {}
+          ? {
+              maxBufferLength: 30,
+              maxMaxBufferLength: 60,
+            }
           : {
               startPosition: previewStartTime,
               startLevel: 0,
@@ -42,6 +52,7 @@ export function useHlsEngine(
       hlsRef.current = hls;
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+        networkRetries = 0;
         if (previewStartTime !== undefined) {
           hls.loadLevel = 0;
           return;
@@ -70,9 +81,33 @@ export function useHlsEngine(
       });
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          setHasError(true);
+        if (!data.fatal) return;
+
+        // Fail fast on hard 404/403/410 manifest errors or preview errors
+        const httpCode = data.response?.code;
+        const isHardHttpFailure =
+          httpCode === 404 || httpCode === 403 || httpCode === 410;
+
+        if (previewStartTime === undefined && !isHardHttpFailure) {
+          if (
+            data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+            networkRetries < MAX_NETWORK_RETRIES
+          ) {
+            networkRetries += 1;
+            hls.startLoad();
+            return;
+          }
+          if (
+            data.type === Hls.ErrorTypes.MEDIA_ERROR &&
+            mediaRetries < MAX_MEDIA_RETRIES
+          ) {
+            mediaRetries += 1;
+            hls.recoverMediaError();
+            return;
+          }
         }
+
+        setHasError(true);
       });
       hls.loadSource(src);
       hls.attachMedia(video);

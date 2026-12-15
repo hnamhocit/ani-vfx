@@ -46,7 +46,13 @@ async function WatchContent({
   const sp = await searchParams;
   const ep = parsePositiveInteger(sp.ep) ?? 1;
   const anime = await resolveAnimeRoute(id);
-  return <AnimeWatchClient id={anime.id} initialEpisode={ep} />;
+  return (
+    <AnimeWatchClient
+      id={anime.id}
+      initialEpisode={ep}
+      initialAnime={anime.media}
+    />
+  );
 }
 
 export default function WatchPage({

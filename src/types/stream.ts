@@ -3,7 +3,7 @@
  * Single Responsibility: Chỉ chứa type cho streaming providers
  */
 
-export type StreamProvider = "phimapi" | "consumet" | "custom";
+export type StreamProvider = "phimapi" | "ophim" | "consumet" | "custom";
 export type StreamType = "iframe" | "m3u8";
 
 export interface StreamServer {

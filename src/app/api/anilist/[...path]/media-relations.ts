@@ -17,11 +17,36 @@ const RELATIONS_QUERY = `
   }
 `;
 
-export async function getRelations(rootId: number) {
+export async function resolveFranchiseRelations(
+  rootId: number,
+  seedRoot?: AniListMediaForSeasons | null,
+): Promise<AniListMediaForSeasons | null> {
   const media = new Map<number, AniListMediaForSeasons>();
   const scheduled = new Set([rootId]);
-  const pending = [rootId];
+  const pending: number[] = [];
   const timeout = AbortSignal.timeout(6500);
+
+  const ingest = (item: AniListMediaForSeasons) => {
+    media.set(item.id, item);
+    for (const { relationType, node } of item.relations?.edges ?? []) {
+      if (
+        node.type !== "ANIME" ||
+        scheduled.has(node.id) ||
+        !relationType ||
+        !FRANCHISE_RELATIONS.has(relationType)
+      )
+        continue;
+      if (scheduled.size >= MAX_MEDIA) continue;
+      scheduled.add(node.id);
+      pending.push(node.id);
+    }
+  };
+
+  if (seedRoot) {
+    ingest(seedRoot);
+  } else {
+    pending.push(rootId);
+  }
 
   while (pending.length > 0 && !timeout.aborted) {
     const ids = pending.splice(0, BATCH_SIZE);
@@ -41,26 +66,11 @@ export async function getRelations(rootId: number) {
       console.warn("[anilist.relations] Partial graph", { rootId, missing });
 
     if (!media.size && !batch.length) {
-      return NextResponse.json(
-        { error: "Relation metadata unavailable" },
-        { status: result ? 404 : 502 },
-      );
+      return null;
     }
 
     for (const item of batch) {
-      media.set(item.id, item);
-      for (const { relationType, node } of item.relations?.edges ?? []) {
-        if (
-          node.type !== "ANIME" ||
-          scheduled.has(node.id) ||
-          !relationType ||
-          !FRANCHISE_RELATIONS.has(relationType)
-        )
-          continue;
-        if (scheduled.size >= MAX_MEDIA) continue;
-        scheduled.add(node.id);
-        pending.push(node.id);
-      }
+      ingest(item);
     }
   }
 
@@ -71,10 +81,27 @@ export async function getRelations(rootId: number) {
     });
   }
   const root = media.get(rootId);
-  if (!root) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!root) return null;
 
   const { watchOrder, edges } = orderFranchise(rootId, media.values());
-  return NextResponse.json({
-    data: { ...root, watchOrder, relations: { edges } },
-  });
+  return { ...root, watchOrder, relations: { edges } };
+}
+
+export async function getRelations(rootId: number) {
+  const resolved = await resolveFranchiseRelations(rootId);
+  if (!resolved) {
+    return NextResponse.json(
+      { error: "Relation metadata unavailable" },
+      { status: 404 },
+    );
+  }
+
+  return NextResponse.json(
+    { data: resolved },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    },
+  );
 }

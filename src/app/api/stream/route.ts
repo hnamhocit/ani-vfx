@@ -4,7 +4,7 @@ import type { StreamResponse, StreamServer } from "@/types/stream";
 import { getReleasedEpisodeCount } from "@/utils/anime";
 import { type AnimeMeta, fetchAnimeMeta } from "./anime-metadata";
 import { getConsumetStreams } from "./consumet";
-import { getPhimApiStreams } from "./phimapi";
+import { getOPhimStreams, getPhimApiStreams } from "./phimapi";
 import { buildSearchCandidates } from "./search-candidates";
 import { resolveSplitRelease } from "./split-release";
 
@@ -29,8 +29,10 @@ export async function GET(request: NextRequest) {
   if (anilistIdStr) {
     const anilistId = parseInt(anilistIdStr, 10);
     if (!Number.isNaN(anilistId)) {
-      meta = await fetchAnimeMeta(anilistId, requestSignal);
-      if (!meta) {
+      meta = await fetchAnimeMeta(anilistId, requestSignal).catch(() => null);
+      if (meta) {
+        candidates = buildSearchCandidates(meta);
+      } else if (!titleParam && !englishTitleParam) {
         return NextResponse.json<StreamResponse>({
           success: false,
           episode,
@@ -38,7 +40,6 @@ export async function GET(request: NextRequest) {
           message: "Chưa xác minh được thông tin phần phim. Vui lòng thử lại.",
         });
       }
-      candidates = buildSearchCandidates(meta);
     }
   }
 
@@ -85,13 +86,14 @@ export async function GET(request: NextRequest) {
   }
 
   const split = await resolveSplitRelease(meta, (id) =>
-    fetchAnimeMeta(id, requestSignal),
+    fetchAnimeMeta(id, requestSignal).catch(() => null),
   );
   const aliases =
     split?.titles
       .filter((title) => /\bseason\s*\d+\s*$/i.test(title))
       .slice(0, 3) ?? [];
   const providerQueries = [...new Set([...candidates, ...aliases])];
+
   const [phimResult, consumetServers] = await Promise.all([
     getPhimApiStreams(providerQueries, episode, meta, split, requestSignal),
     getConsumetStreams(
@@ -102,24 +104,49 @@ export async function GET(request: NextRequest) {
     ),
   ]);
 
+  let ophimResult: { animeName: string; servers: StreamServer[] } | null = null;
+  if (!phimResult?.servers.length && !requestSignal.aborted) {
+    ophimResult = await getOPhimStreams(
+      providerQueries,
+      episode,
+      meta,
+      split,
+      requestSignal,
+    );
+  }
+
   const allServers: StreamServer[] = [];
   if (phimResult?.servers) allServers.push(...phimResult.servers);
+  if (ophimResult?.servers) allServers.push(...ophimResult.servers);
   if (consumetServers.length > 0) allServers.push(...consumetServers);
+
+  const animeName =
+    phimResult?.animeName ||
+    ophimResult?.animeName ||
+    candidates[0] ||
+    titleParam;
 
   if (allServers.length === 0) {
     return NextResponse.json<StreamResponse>({
       success: false,
-      animeName: phimResult?.animeName || candidates[0] || titleParam,
+      animeName,
       episode,
       servers: [],
       message: `Chưa tìm thấy nguồn stream trực tiếp cho Tập ${episode}.`,
     });
   }
 
-  return NextResponse.json<StreamResponse>({
-    success: true,
-    animeName: phimResult?.animeName || candidates[0] || titleParam,
-    episode,
-    servers: allServers,
-  });
+  return NextResponse.json<StreamResponse>(
+    {
+      success: true,
+      animeName,
+      episode,
+      servers: allServers,
+    },
+    {
+      headers: {
+        "Cache-Control": "private, max-age=60",
+      },
+    },
+  );
 }

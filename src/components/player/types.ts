@@ -1,5 +1,11 @@
 import type { ReactNode, RefObject } from "react";
 
+export interface SkipSegment {
+  start: number;
+  end: number;
+  type: string;
+}
+
 export interface CustomVideoPlayerProps {
   src?: string;
   embedUrl?: string | null;
@@ -16,6 +22,9 @@ export interface CustomVideoPlayerProps {
   onNextEpisode?: () => void;
   onMiniPlayer?: () => void;
   isMiniPlayerActive?: boolean;
+  skipSegments?: SkipSegment[];
+  disableSeekPreview?: boolean;
+  isMiniInstance?: boolean;
   onTimeUpdate?: (
     currentTime: number,
     duration: number,

@@ -1,9 +1,16 @@
 "use client";
 
-import { Check, Link2, LogOut, RefreshCw } from "lucide-react";
+import { Check, Download, Link2, LogOut, RefreshCw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/LocaleProvider";
-import { useUserStore } from "@/store/useUserStore";
+import {
+  type PersonalAnimeReview,
+  type SavedAnimeItem,
+  useAnimeAppStore,
+  type WatchlistStatus,
+} from "@/store/useAnimeAppStore";
+import { type EpisodeProgress, useUserStore } from "@/store/useUserStore";
 
 interface AniListStatus {
   connected: boolean;
@@ -17,12 +24,36 @@ interface AniListStatus {
   };
 }
 
+interface ImportedAniListEntry {
+  id: number;
+  title: string;
+  titleEnglish?: string | null;
+  coverImage: string;
+  score?: number | null;
+  format?: string | null;
+  year?: number | null;
+  episodes?: number | null;
+  status: WatchlistStatus;
+  progress: number;
+  userRating: number | null;
+  userNote: string;
+  timestamp: number;
+}
+
 export function AniListSyncCard() {
   const { t } = useI18n();
+  const searchParams = useSearchParams();
+  const oauthFlag = searchParams.get("anilist");
   const syncToAniList = useUserStore((state) => state.syncToAniList);
   const setSyncToAniList = useUserStore((state) => state.setSyncToAniList);
+  const mergeWatchProgress = useUserStore((state) => state.mergeWatchProgress);
+  const importLibraryData = useAnimeAppStore(
+    (state) => state.importLibraryData,
+  );
   const [status, setStatus] = useState<AniListStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -56,6 +87,62 @@ export function AniListSyncCard() {
     }
   };
 
+  const handleImportFromAniList = async () => {
+    setImporting(true);
+    setImportMessage(null);
+    try {
+      const res = await fetch("/api/auth/anilist/import", {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Import failed");
+      const payload = (await res.json()) as { items?: ImportedAniListEntry[] };
+      const items = payload.items ?? [];
+      const watchlist: SavedAnimeItem[] = [];
+      const reviews: Record<number, PersonalAnimeReview> = {};
+      const progress: Record<string, EpisodeProgress> = {};
+
+      for (const entry of items) {
+        watchlist.push({
+          id: entry.id,
+          title: entry.title,
+          titleEnglish: entry.titleEnglish,
+          coverImage: entry.coverImage,
+          score: entry.score,
+          format: entry.format,
+          year: entry.year,
+          episodes: entry.episodes,
+          status: entry.status,
+          timestamp: entry.timestamp,
+        });
+        if (entry.userRating || entry.userNote) {
+          reviews[entry.id] = {
+            rating: entry.userRating,
+            note: entry.userNote,
+          };
+        }
+        if (entry.progress > 0) {
+          progress[`${entry.id}_${entry.progress}`] = {
+            currentTime: 1440,
+            duration: 1440,
+            percentage: 100,
+            updatedAt: entry.timestamp,
+            completed: true,
+          };
+        }
+      }
+
+      importLibraryData({ watchlist, personalReviews: reviews });
+      mergeWatchProgress(progress);
+      setImportMessage(
+        t("Đã nhập {count} anime từ AniList.", { count: items.length }),
+      );
+    } catch {
+      setImportMessage(t("Không thể nhập danh sách từ AniList."));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="space-y-2">
       <section className="flex flex-col gap-3 border-y border-white/[0.07] py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -83,7 +170,7 @@ export function AniListSyncCard() {
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="mt-0.5 text-xs text-zinc-400">
               {t("Cập nhật tiến độ AniList khi bạn xem xong một tập.")}
             </p>
           </div>
@@ -91,22 +178,33 @@ export function AniListSyncCard() {
 
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {status?.connected && (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.04]">
-              <input
-                type="checkbox"
-                checked={syncToAniList}
-                onChange={(event) => setSyncToAniList(event.target.checked)}
-                className="size-3.5 accent-violet-500"
-              />
-              {t("Tự đồng bộ tiến độ")}
-            </label>
+            <>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.04]">
+                <input
+                  type="checkbox"
+                  checked={syncToAniList}
+                  onChange={(event) => setSyncToAniList(event.target.checked)}
+                  className="size-3.5 accent-violet-500"
+                />
+                {t("Tự đồng bộ tiến độ")}
+              </label>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => void handleImportFromAniList()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600/20 border border-violet-400/30 px-2.5 py-1.5 text-xs font-medium text-violet-200 transition-colors hover:bg-violet-600/30 disabled:opacity-50"
+              >
+                <Download className="size-3.5" />
+                {importing ? t("Đang nhập...") : t("Nhập từ AniList")}
+              </button>
+            </>
           )}
           {status?.unavailable ? (
             <button
               type="button"
               disabled={busy}
               onClick={() => void refresh()}
-              className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-50"
             >
               <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
               {t("Thử kiểm tra lại")}
@@ -116,7 +214,7 @@ export function AniListSyncCard() {
               type="button"
               disabled={busy}
               onClick={() => void disconnect()}
-              className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
             >
               <LogOut className="size-3.5" />
               {t("Ngắt kết nối")}
@@ -148,6 +246,19 @@ export function AniListSyncCard() {
         </div>
       </section>
 
+      {oauthFlag === "connected" && (
+        <p className="px-3 text-xs text-emerald-300">
+          {t("Đã kết nối AniList thành công.")}
+        </p>
+      )}
+      {oauthFlag === "error" && (
+        <p className="px-3 text-xs text-amber-300">
+          {t("Không thể xác thực AniList. Vui lòng thử lại.")}
+        </p>
+      )}
+      {importMessage && (
+        <p className="px-3 text-xs text-violet-300">{importMessage}</p>
+      )}
       {status?.configured === false && (
         <p className="px-3 text-xs text-amber-300">
           {t(

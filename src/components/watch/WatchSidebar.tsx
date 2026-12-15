@@ -27,7 +27,7 @@ export function WatchSidebar() {
   if (items.length === 0) return null;
 
   return (
-    <aside className="lg:col-span-4 space-y-4">
+    <aside className="space-y-4">
       <div className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-3">
         <div className="flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />

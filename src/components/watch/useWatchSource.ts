@@ -44,6 +44,10 @@ export function useWatchSource(animeId: number, episode: number) {
   return {
     videoRef,
     recordPosition,
+    clearCheckpoint: () => {
+      setSaved(null);
+      lastPosition.current = null;
+    },
     attempt,
     checkpoint: saved?.key === key ? saved.checkpoint : undefined,
     retry: () => switchSource(() => setAttempt((previous) => previous + 1)),
@@ -58,6 +62,8 @@ export function useWatchSource(animeId: number, episode: number) {
       if (watch.playerMode !== mode)
         switchSource(() => watch.setPlayerMode(mode));
     },
+    toggleTrailerMode: () =>
+      switchSource(useWatchStore.getState().toggleTrailerMode),
     enableTrailerMode: () =>
       switchSource(useWatchStore.getState().enableTrailerMode),
   };

@@ -19,15 +19,20 @@ export async function GET(
     );
   }
 
+  const rawDuration = Number(request.nextUrl.searchParams.get("duration"));
+  const episodeLength =
+    Number.isFinite(rawDuration) && rawDuration > 0 && rawDuration <= 36_000
+      ? String(Math.round(rawDuration))
+      : "0";
+
   const url = new URL(
     `https://api.aniskip.com/v2/skip-times/${malId}/${episode}`,
   );
-  url.searchParams.append("types", "op");
-  url.searchParams.append("types", "ed");
-  url.searchParams.set(
-    "episodeLength",
-    request.nextUrl.searchParams.get("duration") ?? "0",
-  );
+  for (const skipType of ["op", "ed", "mixed-op", "mixed-ed", "recap"]) {
+    url.searchParams.append("types", skipType);
+  }
+  url.searchParams.set("episodeLength", episodeLength);
+
   try {
     const response = await fetch(url, {
       headers: { Accept: "application/json" },

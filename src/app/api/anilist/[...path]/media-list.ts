@@ -2,6 +2,22 @@ import { NextResponse } from "next/server";
 import type { AniListMedia } from "@/types/anilist";
 import { MEDIA_CARD_FIELDS, queryAniList } from "./graphql";
 
+const VALID_FORMATS = new Set([
+  "TV",
+  "TV_SHORT",
+  "MOVIE",
+  "SPECIAL",
+  "OVA",
+  "ONA",
+  "MUSIC",
+]);
+
+function safePositiveInt(raw: string | null, fallback: number, max: number) {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 1) return fallback;
+  return Math.min(max, Math.floor(num));
+}
+
 export async function handleMediaList(
   targetPath: string,
   searchParams: URLSearchParams,
@@ -9,14 +25,11 @@ export async function handleMediaList(
   const q = searchParams.get("q")?.trim() || undefined;
   const filter = searchParams.get("filter");
   const typeParam = searchParams.get("type")?.toUpperCase();
-  const genreParam = searchParams.get("genres");
+  const genreParam = searchParams.get("genres")?.trim() || undefined;
   const orderBy = searchParams.get("order_by");
   const sortOrder = searchParams.get("sort");
-  const page = Math.max(1, Number(searchParams.get("page") || 1));
-  const perPage = Math.min(
-    50,
-    Math.max(1, Number(searchParams.get("limit") || 24)),
-  );
+  const page = safePositiveInt(searchParams.get("page"), 1, 200);
+  const perPage = safePositiveInt(searchParams.get("limit"), 24, 50);
 
   let sort: string[] = ["POPULARITY_DESC"];
   let status: string | undefined;
@@ -35,19 +48,17 @@ export async function handleMediaList(
     sort = ["POPULARITY_DESC"];
   } else if (targetPath === "top/anime") {
     sort = ["SCORE_DESC"];
-  } else if (q) {
-    sort = ["SEARCH_MATCH"];
   } else if (orderBy === "score") {
     sort = [sortOrder === "asc" ? "SCORE" : "SCORE_DESC"];
   } else if (orderBy === "members" || orderBy === "popularity") {
     sort = ["POPULARITY_DESC"];
+  } else if (q) {
+    sort = ["SEARCH_MATCH"];
   }
 
   if (typeParam === "TV") {
     formatIn = ["TV", "TV_SHORT"];
-  } else if (typeParam === "MOVIE") {
-    formatIn = ["MOVIE"];
-  } else if (typeParam) {
+  } else if (typeParam && VALID_FORMATS.has(typeParam)) {
     formatIn = [typeParam];
   }
 
@@ -101,17 +112,24 @@ export async function handleMediaList(
     );
   }
 
-  return NextResponse.json({
-    data: data.Page.media,
-    pagination: {
-      last_visible_page: data.Page.pageInfo.lastPage || 1,
-      has_next_page: Boolean(data.Page.pageInfo.hasNextPage),
-      current_page: data.Page.pageInfo.currentPage || page,
-      items: {
-        count: data.Page.media.length,
-        total: data.Page.pageInfo.total || data.Page.media.length,
-        per_page: perPage,
+  return NextResponse.json(
+    {
+      data: data.Page.media,
+      pagination: {
+        last_visible_page: data.Page.pageInfo.lastPage || 1,
+        has_next_page: Boolean(data.Page.pageInfo.hasNextPage),
+        current_page: data.Page.pageInfo.currentPage || page,
+        items: {
+          count: data.Page.media.length,
+          total: data.Page.pageInfo.total || data.Page.media.length,
+          per_page: perPage,
+        },
       },
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    },
+  );
 }

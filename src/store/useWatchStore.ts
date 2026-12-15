@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { anilistApi } from "@/services/anilist";
 import { fetchEpisodeStream } from "@/services/streaming";
-import type { EpisodeProgress } from "@/store/useUserStore";
+import { type EpisodeProgress, useUserStore } from "@/store/useUserStore";
 import type { AniListMedia, AniListMediaForSeasons } from "@/types/anilist";
 import type { StreamServer } from "@/types/stream";
 import { isAnimeUpcoming } from "@/utils/anime";
@@ -29,17 +29,19 @@ interface WatchState {
   showResumePrompt: boolean;
   resumeTime: number;
   setResumeTime: (time: number) => void;
+  setPlayEpisodeOnLoad: (play: boolean) => void;
+  lightsOff: boolean;
+  toggleLightsOff: () => void;
+  setLightsOff: (value: boolean) => void;
   nextEpisodeCountdown: number | null;
-
-  liked: boolean;
-  likeCount: number;
-  copied: boolean;
   episodeSearch: string;
 
   fetchWatchData: (
     id: number,
     initialEpisode: number,
     addToHistory: (anime: AniListMedia) => void,
+    initialAnime?: AniListMedia | null,
+    signal?: AbortSignal,
   ) => Promise<void>;
   fetchStream: (
     episode: number,
@@ -49,13 +51,37 @@ interface WatchState {
   selectEpisode: (epNum: number) => void;
   selectServer: (server: StreamServer) => void;
   setPlayerMode: (mode: "hls" | "iframe") => void;
+  toggleTrailerMode: () => void;
   enableTrailerMode: () => void;
   setShowResumePrompt: (show: boolean) => void;
   setNextEpisodeCountdown: (value: number | null) => void;
   decrementCountdown: () => void;
-  toggleLike: () => void;
-  shareCurrentUrl: () => void;
   setEpisodeSearch: (query: string) => void;
+}
+
+function pickPreferredServer(
+  servers: StreamServer[],
+  preferredName: string | null,
+): StreamServer {
+  if (!preferredName || servers.length <= 1) return servers[0];
+  const lower = preferredName.toLowerCase();
+  const exact = servers.find((s) => s.serverName.toLowerCase() === lower);
+  if (exact) return exact;
+  const isDub = /lồng tiếng|thuyết minh|dub/i.test(lower);
+  const byAudio = servers.find((s) =>
+    isDub
+      ? /lồng tiếng|thuyết minh|dub/i.test(s.serverName)
+      : /vietsub|sub/i.test(s.serverName),
+  );
+  return byAudio ?? servers[0];
+}
+
+function updateDocumentTitle(anime: AniListMedia | null, episode: number) {
+  if (typeof document === "undefined" || !anime) return;
+  const title = anime.title?.english || anime.title?.romaji;
+  if (title) {
+    document.title = `${title} Tập ${episode} | AniVFX`;
+  }
 }
 
 export const useWatchStore = create<WatchState>((set, get) => ({
@@ -78,21 +104,43 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   showResumePrompt: false,
   resumeTime: 0,
   setResumeTime: (resumeTime) => set({ resumeTime }),
+  setPlayEpisodeOnLoad: (playEpisodeOnLoad) => set({ playEpisodeOnLoad }),
+  lightsOff: false,
+  toggleLightsOff: () => set((s) => ({ lightsOff: !s.lightsOff })),
+  setLightsOff: (lightsOff) => set({ lightsOff }),
   nextEpisodeCountdown: null,
-  liked: false,
-  likeCount: 0,
-  copied: false,
   episodeSearch: "",
 
-  fetchWatchData: async (id, initialEpisode, addToHistory) => {
+  fetchWatchData: async (
+    id,
+    initialEpisode,
+    addToHistory,
+    initialAnime = null,
+    signal,
+  ) => {
+    const existing = get();
+    // Navigating to another episode of the already-loaded anime shouldn't re-fetch AniList metadata
+    if (existing.animeId === id && existing.anime && !existing.error) {
+      if (existing.currentEpisode !== initialEpisode) {
+        get().selectEpisode(initialEpisode);
+      }
+      return;
+    }
+
+    const seededAnime = initialAnime ?? null;
+    if (seededAnime) {
+      addToHistory(seededAnime);
+      updateDocumentTitle(seededAnime, initialEpisode);
+    }
+
     set({
       animeId: id,
       currentEpisode: initialEpisode,
       playEpisodeOnLoad: false,
       scrollTrigger: 0,
-      isLoading: true,
+      isLoading: !seededAnime,
       error: null,
-      anime: null,
+      anime: seededAnime,
       episodes: [],
       recommendations: [],
       relations: null,
@@ -105,45 +153,39 @@ export const useWatchStore = create<WatchState>((set, get) => ({
       isTrailerMode: false,
       nextEpisodeCountdown: null,
       episodeSearch: "",
-      liked: false,
     });
 
-    const [animeRes, epsRes, recsRes, relsRes] = await Promise.allSettled([
-      anilistApi.getAnimeFull(id),
-      anilistApi.getAnimeEpisodes(id),
-      anilistApi.getAnimeRecommendations(id),
-      anilistApi.getAnimeRelations(id),
-    ]);
+    try {
+      const res = await anilistApi.getAnimeBundle(id, "watch", signal);
+      if (signal?.aborted || get().animeId !== id) return;
 
-    if (get().animeId !== id) return;
+      const bundle = res.data;
+      const animeData = bundle.anime ?? seededAnime;
+      if (animeData) {
+        if (!seededAnime) addToHistory(animeData);
+        updateDocumentTitle(animeData, get().currentEpisode);
+      }
 
-    if (animeRes.status === "fulfilled" && animeRes.value.data) {
-      const animeData = animeRes.value.data;
-      addToHistory(animeData);
+      const recommendations =
+        bundle.recommendations?.nodes?.flatMap((node) =>
+          node.mediaRecommendation ? [node.mediaRecommendation] : [],
+        ) ?? [];
+
       set({
         anime: animeData,
-        likeCount:
-          animeData.favourites ||
-          Math.floor((animeData.averageScore || 80) * 120) ||
-          1540,
+        episodes: bundle.episodes ?? [],
+        recommendations: recommendations.slice(0, 15),
+        relations: bundle.relations ?? null,
+        isLoading: false,
+        error: animeData ? null : "Không thể tải thông tin anime này.",
       });
-    } else {
-      set({ error: "Không thể tải thông tin anime này." });
+    } catch {
+      if (signal?.aborted || get().animeId !== id) return;
+      set({
+        error: seededAnime ? null : "Không thể tải thông tin anime này.",
+        isLoading: false,
+      });
     }
-
-    const recommendations =
-      recsRes.status === "fulfilled"
-        ? (recsRes.value.data.nodes?.flatMap((node) =>
-            node.mediaRecommendation ? [node.mediaRecommendation] : [],
-          ) ?? [])
-        : [];
-
-    set({
-      episodes: epsRes.status === "fulfilled" ? epsRes.value.data || [] : [],
-      recommendations: recommendations.slice(0, 15),
-      relations: relsRes.status === "fulfilled" ? relsRes.value.data : null,
-      isLoading: false,
-    });
   },
 
   fetchStream: async (currentEpisode, getProgress, signal) => {
@@ -169,7 +211,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
     const hasResume =
       progress !== null &&
       progress !== undefined &&
-      progress.currentTime > 0 &&
+      progress.currentTime >= 5 &&
       !progress.completed &&
       progress.percentage < 85;
 
@@ -201,11 +243,13 @@ export const useWatchStore = create<WatchState>((set, get) => ({
         return;
 
       if (res.success && res.servers.length > 0) {
+        const preferred = useUserStore.getState().preferredServerName;
+        const chosen = pickPreferredServer(res.servers, preferred);
         set({
           streamServers: res.servers,
-          activeServer: res.servers[0],
+          activeServer: chosen,
           isTrailerMode: false,
-          playerMode: res.servers[0].m3u8Url ? "hls" : "iframe",
+          playerMode: chosen.m3u8Url ? "hls" : "iframe",
           streamLoading: false,
         });
       } else {
@@ -236,8 +280,9 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   },
 
   selectEpisode: (epNum) => {
-    const { animeId, currentEpisode } = get();
+    const { animeId, anime, currentEpisode } = get();
     if (epNum === currentEpisode || !animeId) return;
+    updateDocumentTitle(anime, epNum);
     set((s) => ({
       currentEpisode: epNum,
       playEpisodeOnLoad: true,
@@ -258,15 +303,27 @@ export const useWatchStore = create<WatchState>((set, get) => ({
     }
   },
 
-  selectServer: (server) =>
+  selectServer: (server) => {
+    useUserStore.getState().setPreferredServerName(server.serverName);
     set({
       activeServer: server,
       isTrailerMode: false,
       playerMode: server.m3u8Url ? "hls" : "iframe",
-    }),
+    });
+  },
 
   setPlayerMode: (mode) => set({ playerMode: mode }),
-  enableTrailerMode: () => set({ isTrailerMode: true, activeServer: null }),
+  toggleTrailerMode: () =>
+    set((s) => {
+      if (s.isTrailerMode) {
+        return {
+          isTrailerMode: false,
+          activeServer: s.activeServer ?? s.streamServers[0] ?? null,
+        };
+      }
+      return { isTrailerMode: true };
+    }),
+  enableTrailerMode: () => set({ isTrailerMode: true }),
   setShowResumePrompt: (show) => set({ showResumePrompt: show }),
   setNextEpisodeCountdown: (value) => set({ nextEpisodeCountdown: value }),
   decrementCountdown: () =>
@@ -274,19 +331,6 @@ export const useWatchStore = create<WatchState>((set, get) => ({
       nextEpisodeCountdown:
         s.nextEpisodeCountdown !== null ? s.nextEpisodeCountdown - 1 : null,
     })),
-
-  toggleLike: () =>
-    set((s) => ({
-      liked: !s.liked,
-      likeCount: !s.liked ? s.likeCount + 1 : s.likeCount - 1,
-    })),
-
-  shareCurrentUrl: () => {
-    if (typeof window === "undefined") return;
-    navigator.clipboard.writeText(window.location.href);
-    set({ copied: true });
-    setTimeout(() => set({ copied: false }), 2500);
-  },
 
   setEpisodeSearch: (query) => set({ episodeSearch: query }),
 }));
